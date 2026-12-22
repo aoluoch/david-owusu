@@ -1,4 +1,5 @@
 import { createBrowserRouter } from "react-router-dom";
+import { RESET_PASSWORD_PATH } from "../lib/supabase";
 import { MainLayout } from "../layouts/MainLayout";
 import { HomePage } from "../pages/HomePage";
 import { AboutPage } from "../pages/AboutPage";
@@ -16,6 +17,7 @@ import { LegalPage } from "../pages/LegalPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { AdminLayout } from "../admin/AdminLayout";
 import { AdminLogin } from "../admin/AdminLogin";
+import { AdminResetPassword } from "../admin/AdminResetPassword";
 import { AdminDashboard } from "../admin/AdminDashboard";
 import { AdminContent } from "../admin/AdminContent";
 import { AdminEvents } from "../admin/AdminEvents";
@@ -23,6 +25,7 @@ import { AdminEventEdit } from "../admin/AdminEventEdit";
 import { AdminBlog } from "../admin/AdminBlog";
 import { AdminBlogEdit } from "../admin/AdminBlogEdit";
 import { AdminGallery } from "../admin/AdminGallery";
+import { AdminMedia } from "../admin/AdminMedia";
 import { AdminMessages } from "../admin/AdminMessages";
 import { RequireAuth } from "../admin/RequireAuth";
 
@@ -52,6 +55,7 @@ export const router = createBrowserRouter([
     ],
   },
   { path: "/admin/login", element: <AdminLogin /> },
+  { path: RESET_PASSWORD_PATH, element: <AdminResetPassword /> },
   {
     path: "/admin",
     element: (
@@ -69,6 +73,7 @@ export const router = createBrowserRouter([
       { path: "blog/new", element: <AdminBlogEdit /> },
       { path: "blog/:id", element: <AdminBlogEdit /> },
       { path: "gallery", element: <AdminGallery /> },
+      { path: "media", element: <AdminMedia /> },
       { path: "messages", element: <AdminMessages /> },
     ],
   },

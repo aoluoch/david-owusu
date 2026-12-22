@@ -2,43 +2,35 @@ import { cn } from "../../lib/utils";
 import { Reveal } from "./Reveal";
 
 interface SectionHeadingProps {
-  eyebrow?: string;
   heading: string;
   subheading?: string;
-  align?: "left" | "center";
+  /** `split` sets the subheading beside the heading; `stack` puts it below. */
+  layout?: "split" | "stack";
   invert?: boolean;
   className?: string;
 }
 
 export function SectionHeading({
-  eyebrow,
   heading,
   subheading,
-  align = "center",
+  layout = "split",
   invert = false,
   className,
 }: SectionHeadingProps) {
+  const split = layout === "split";
   return (
     <Reveal
       className={cn(
-        "mb-10 md:mb-16",
-        align === "center" ? "text-center" : "text-left",
+        split
+          ? "mb-10 grid gap-5 md:mb-14 lg:grid-cols-12 lg:items-end lg:gap-8"
+          : "space-y-5",
         className,
       )}
     >
-      {eyebrow && (
-        <p
-          className={cn(
-            "font-semibold text-sm uppercase tracking-widest mb-3",
-            invert ? "text-gold" : "text-gold",
-          )}
-        >
-          {eyebrow}
-        </p>
-      )}
       <h2
         className={cn(
-          "font-heading text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold",
+          "text-title",
+          split && "lg:col-span-7",
           invert ? "text-white" : "text-navy",
         )}
       >
@@ -47,9 +39,9 @@ export function SectionHeading({
       {subheading && (
         <p
           className={cn(
-            "mt-5 max-w-3xl leading-relaxed text-lg",
-            align === "center" && "mx-auto",
-            invert ? "text-blue-100" : "text-gray-600",
+            "max-w-[46ch] leading-relaxed",
+            split && "lg:col-span-4 lg:col-start-9",
+            invert ? "text-blue-100" : "text-slate-600",
           )}
         >
           {subheading}

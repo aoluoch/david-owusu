@@ -1,11 +1,8 @@
-import { Calendar, MapPin } from "lucide-react";
 import { useContent } from "../../../lib/ContentContext";
 import { slugify, hasMediaUrl } from "../../../lib/utils";
 import type { EventItem } from "../../../types/content";
 import { ButtonLink } from "../../ui/Button";
-import { Container } from "../../ui/Container";
-import { Reveal } from "../../ui/Reveal";
-import { SectionHeading } from "../../ui/SectionHeading";
+import { Globe } from "../../ui/Globe";
 import { EventRegistrationButton } from "./EventRegistrationButton";
 
 interface FeaturedEventProps {
@@ -27,54 +24,44 @@ export function FeaturedEvent({
   const detailTo = `/events/${featured.slug ?? slugify(featured.title)}`;
 
   return (
-    <section className="py-24 bg-white">
-      <Container>
-        <SectionHeading eyebrow="Featured Event" heading="Save the Date" />
-        <Reveal>
-          <div className="grid md:grid-cols-2 gap-10 items-center bg-navy rounded-3xl overflow-hidden">
-            <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-white/5 md:aspect-auto md:h-full">
-              {hasMediaUrl(featured.imageUrl) && (
-                <img
-                  src={featured.imageUrl}
-                  alt={featured.imageAlt}
-                  loading="lazy"
-                  decoding="async"
-                  width={640}
-                  height={480}
-                  className="h-full w-full object-contain p-4"
-                />
-              )}
-            </div>
-            <div className="p-10 lg:p-14 text-white">
-              <p className="text-gold font-semibold text-sm uppercase tracking-widest mb-3">
-                Featured
-              </p>
-              <h3 className="font-heading text-3xl md:text-4xl font-bold mb-4">
-                {featured.title}
-              </h3>
-              <div className="flex flex-wrap items-center gap-5 text-blue-100 text-sm mb-6">
-                <span className="inline-flex items-center gap-2">
-                  <Calendar size={16} /> {featured.date}
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <MapPin size={16} /> {featured.location}
-                </span>
-              </div>
-              {featured.description && (
-                <p className="text-blue-100 leading-relaxed mb-8">
-                  {featured.description}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-3">
-                <ButtonLink to={detailTo} variant="gold">
-                  View Details
-                </ButtonLink>
-                <EventRegistrationButton event={featured} variant="outline" />
-              </div>
-            </div>
+    <section className="bg-navy text-white">
+      <div className="grid lg:grid-cols-2">
+        <div className="relative min-h-72 overflow-hidden bg-royal lg:min-h-[34rem]">
+          {hasMediaUrl(featured.imageUrl) ? (
+            <img
+              src={featured.imageUrl}
+              alt={featured.imageAlt}
+              decoding="async"
+              width={960}
+              height={720}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : (
+            <Globe
+              arcs
+              className="absolute -bottom-1/4 -left-10 h-[130%] text-blue-200/50"
+            />
+          )}
+        </div>
+        <div className="flex flex-col justify-center px-5 py-14 sm:px-8 lg:max-w-[40rem] lg:px-16 lg:py-20">
+          <p className="text-lg text-gold">
+            {featured.date}
+            {featured.location && `, ${featured.location}`}
+          </p>
+          <h2 className="text-title mt-4">{featured.title}</h2>
+          {featured.description && (
+            <p className="mt-5 text-lg leading-relaxed text-blue-100">
+              {featured.description}
+            </p>
+          )}
+          <div className="mt-9 flex flex-wrap gap-3">
+            <EventRegistrationButton event={featured} variant="gold" size="lg" />
+            <ButtonLink to={detailTo} variant="outline">
+              View details
+            </ButtonLink>
           </div>
-        </Reveal>
-      </Container>
+        </div>
+      </div>
     </section>
   );
 }

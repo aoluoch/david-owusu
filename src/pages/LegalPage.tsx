@@ -1,7 +1,6 @@
 import { useContent } from "../lib/ContentContext";
 import type { LegalPageContent } from "../types/content";
 import { Container } from "../components/ui/Container";
-import { Reveal } from "../components/ui/Reveal";
 import { PageHero } from "../components/sections/shared";
 import { breadcrumbJsonLd, useSeo } from "../lib/seo";
 
@@ -32,32 +31,29 @@ export function LegalPage({ page }: LegalPageProps) {
   return (
     <>
       <PageHero
-        eyebrow="Legal"
         title={content.title}
         description={`Last updated ${content.updatedAt}`}
       />
-      <section className="bg-white py-20">
-        <Container size="md">
-          <Reveal className="space-y-10">
-            <p className="text-lg leading-relaxed text-slate-600">
-              {content.introduction}
-            </p>
-
-            {content.sections.map((section) => (
-              <section key={section.title} className="space-y-4">
-                <h2 className="font-heading text-2xl font-bold text-navy">
-                  {section.title}
-                </h2>
+      <Container className="py-16 sm:py-20 lg:py-28">
+        <p className="text-lead max-w-4xl text-navy">{content.introduction}</p>
+        <div className="mt-14 border-b border-navy/20">
+          {content.sections.map((section) => (
+            <section
+              key={section.title}
+              className="grid gap-4 border-t border-navy/20 py-9 lg:grid-cols-12 lg:gap-8"
+            >
+              <h2 className="text-2xl font-semibold tracking-tight text-navy lg:col-span-4">
+                {section.title}
+              </h2>
+              <div className="max-w-[68ch] space-y-4 leading-relaxed text-slate-600 lg:col-span-8">
                 {section.body.map((paragraph, index) => (
-                  <p key={index} className="leading-relaxed text-slate-600">
-                    {paragraph}
-                  </p>
+                  <p key={index}>{paragraph}</p>
                 ))}
-              </section>
-            ))}
-          </Reveal>
-        </Container>
-      </section>
+              </div>
+            </section>
+          ))}
+        </div>
+      </Container>
     </>
   );
 }

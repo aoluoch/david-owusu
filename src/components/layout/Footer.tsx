@@ -1,4 +1,5 @@
 import type { ReactNode, SVGProps } from "react";
+import { Lock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useContent } from "../../lib/ContentContext";
 import { isExternalUrl } from "../../lib/utils";
@@ -9,6 +10,12 @@ type IconComponent = (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
 const LinkedIn: IconComponent = (props) => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...props}>
     <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.45v6.29zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.55C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z" />
+  </svg>
+);
+
+const TikTok: IconComponent = (props) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...props}>
+    <path d="M16.6 0h-4.05v16.35a3.42 3.42 0 1 1-2.4-3.27V8.95a7.5 7.5 0 1 0 6.45 7.42V8.05a9.7 9.7 0 0 0 5.6 1.8V5.8A5.6 5.6 0 0 1 16.6 0z" />
   </svg>
 );
 
@@ -44,6 +51,7 @@ const socialIcons: Record<string, IconComponent> = {
   instagram: Instagram,
   facebook: Facebook,
   youtube: YouTube,
+  tiktok: TikTok,
 };
 
 function FooterLink({
@@ -89,84 +97,91 @@ function FooterLink({
 
 export function Footer() {
   const { footer } = useContent();
+  const { email, phone, address } = footer.contact;
 
   return (
-    <footer className="bg-navy text-white pt-20 pb-10">
-      <Container>
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-10 mb-14">
-          <div>
-            <p className="font-heading text-2xl font-bold text-white mb-4">
+    <footer className="bg-navy text-white">
+      <Container className="pb-8 pt-16 lg:pt-20">
+        <div className="grid gap-12 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-5">
+            <p className="font-heading text-3xl font-semibold tracking-tight">
               {footer.brand}
             </p>
-            <p className="text-blue-200 text-sm leading-relaxed mb-6">
+            <p className="mt-4 max-w-[38ch] leading-relaxed text-blue-100">
               {footer.tagline}
             </p>
-            <div className="flex items-center gap-3">
-              {footer.socialLinks.map(({ label, to }) => {
-                const SocialIcon =
-                  socialIcons[label.trim().toLowerCase()] ?? LinkedIn;
-                return (
-                  <a
-                    key={label}
-                    href={to}
-                    aria-label={label}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-10 h-10 rounded-full border border-white/15 flex items-center justify-center text-blue-200 hover:text-navy hover:bg-gold hover:border-gold transition"
-                  >
-                    <SocialIcon width={16} height={16} />
-                  </a>
-                );
-              })}
-            </div>
+            {footer.socialLinks.length > 0 && (
+              <div className="mt-8 flex flex-wrap items-center gap-6">
+                {footer.socialLinks.map(({ label, to }) => {
+                  const SocialIcon =
+                    socialIcons[label.trim().toLowerCase()] ?? LinkedIn;
+                  return (
+                    <a
+                      key={label}
+                      href={to}
+                      aria-label={label}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-100 transition-colors hover:text-gold"
+                    >
+                      <SocialIcon width={20} height={20} />
+                    </a>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {footer.columns.map((col) => (
-            <div key={col.title}>
-              <p className="font-semibold text-white mb-4 text-sm uppercase tracking-wider">
-                {col.title}
-              </p>
-              <ul className="space-y-2.5">
-                {col.links.map((link) => (
-                  <li key={link.label}>
-                    <FooterLink
-                      to={link.to}
-                      newTab={link.label.trim().toLowerCase() === "podcast"}
-                      className="text-blue-200 text-sm hover:text-gold transition"
-                    >
-                      {link.label}
-                    </FooterLink>
-                  </li>
-                ))}
-              </ul>
+          <div className="flex flex-wrap justify-between gap-x-12 gap-y-10 lg:col-span-7">
+            {footer.columns.map((col) => (
+              <div key={col.title}>
+                <p className="mb-4 font-medium text-gold">{col.title}</p>
+                <ul className="space-y-2.5">
+                  {col.links.map((link) => (
+                    <li key={link.label}>
+                      <FooterLink
+                        to={link.to}
+                        newTab={link.label.trim().toLowerCase() === "podcast"}
+                        className="text-sm text-blue-100 transition-colors hover:text-white"
+                      >
+                        {link.label}
+                      </FooterLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            <div>
+              <p className="mb-4 font-medium text-gold">Contact</p>
+              <address className="space-y-2.5 break-words text-sm not-italic text-blue-100">
+                {email && (
+                  <a href={`mailto:${email}`} className="block hover:text-white">
+                    {email}
+                  </a>
+                )}
+                {phone && (
+                  <a
+                    href={`tel:${phone.replace(/\s+/g, "")}`}
+                    className="block hover:text-white"
+                  >
+                    {phone}
+                  </a>
+                )}
+                {address && <p>{address}</p>}
+              </address>
             </div>
-          ))}
-
-          <div>
-            <p className="font-semibold text-white mb-4 text-sm uppercase tracking-wider">
-              Contact
-            </p>
-            <address className="not-italic text-blue-200 text-sm leading-relaxed space-y-1">
-              <p>{footer.contact.email}</p>
-              <p>{footer.contact.phone}</p>
-              <p>{footer.contact.address}</p>
-            </address>
           </div>
         </div>
 
-        <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-blue-300 text-sm">{footer.copyright}</p>
-          <div className="flex items-center gap-6 text-sm text-blue-300">
-            <Link to="/privacy-policy" className="hover:text-gold transition">
-              Privacy Policy
-            </Link>
-            <Link
-              to="/terms-and-conditions"
-              className="hover:text-gold transition"
-            >
-              Terms
-            </Link>
-          </div>
+        <div className="mt-16 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-white/15 pt-6 text-sm text-blue-200">
+          <p>{footer.copyright}</p>
+          <Link
+            to="/admin"
+            rel="nofollow"
+            className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+          >
+            <Lock size={13} aria-hidden /> Admin
+          </Link>
         </div>
       </Container>
     </footer>

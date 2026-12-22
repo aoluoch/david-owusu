@@ -14,6 +14,33 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+  }
+
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-navy);
+  }
+
+  /* Everything clickable shows the pointer; anything switched off does not. */
+  a[href],
+  button,
+  summary,
+  select,
+  [role="button"],
+  [role="switch"],
+  input:is([type="checkbox"], [type="radio"], [type="file"]),
+  ::file-selector-button,
+  ::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+  :is(button, select, input, textarea):disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
   }
 
   body {
@@ -35,40 +62,58 @@
 
 @layer components {
   .hero-gradient {
-    background: linear-gradient(
-      135deg,
-      #102542 0%,
-      #0b3c91 50%,
-      #102542 100%
-    );
+    background: var(--color-navy);
   }
 
-  .gold-gradient {
-    background: linear-gradient(135deg, #c8a046, #e8c96a);
+  /* Display type: large, tight, balanced. */
+  .text-display,
+  .text-title,
+  .text-lead {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+  }
+  .text-display {
+    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+  }
+  .text-title {
+    font-size: clamp(1.9rem, 3.6vw, 3rem);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+  }
+  .text-lead {
+    font-size: clamp(1.35rem, 2.1vw, 1.85rem);
+    line-height: 1.42;
+    text-wrap: pretty;
   }
 
-  .card-lift {
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  /* Text link with an underline that draws in. */
+  .link-line {
+    background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px
+      no-repeat;
+    padding-bottom: 2px;
+    transition: background-size 0.3s ease;
   }
-  .card-lift:hover {
-    transform: translateY(-8px);
-    box-shadow: 0 20px 60px rgba(11, 60, 145, 0.15);
+  .link-line:hover {
+    background-size: 0 1px;
+    background-position: 100% 100%;
   }
 
-  .glass {
-    background: rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+  .globe-arc {
+    stroke-dasharray: 1;
+    animation: globe-draw 1.8s 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
   }
 
   .reveal {
     opacity: 0;
-    transform: translateY(30px);
-    transition: opacity 0.8s ease, transform 0.8s ease;
+    transform: translateY(14px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
   }
   .reveal.is-visible {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 
   /* Rich-text content (rendered blog/event bodies + editor surface). */
@@ -132,6 +177,15 @@
     border-radius: 0.75rem;
     margin: 1.5rem 0;
     max-width: 100%;
+  }
+}
+
+@keyframes globe-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
@@ -234,5 +288,19 @@
   .page-loader-bar-fill {
     animation: none;
     transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .globe-arc {
+    animation: none;
   }
 }

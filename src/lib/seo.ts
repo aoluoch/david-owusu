@@ -11,8 +11,7 @@ export const SITE_NAME = "David Owusu";
 export const DEFAULT_DESCRIPTION =
   "Dr. David Owusu is a Christian leader, entrepreneur, mentor, and conference speaker equipping people, organizations, and communities for lasting impact.";
 
-const DEFAULT_IMAGE =
-  "https://fra.cloud.appwrite.io/v1/storage/buckets/media/files/6a6de759001bb81b2f0f/view?project=6a574a10002318a5d6cc";
+const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
 
 export function absoluteUrl(path = "/"): string {
   if (/^https?:\/\//i.test(path)) return path;

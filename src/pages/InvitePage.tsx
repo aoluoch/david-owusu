@@ -1,10 +1,11 @@
+import { useContent } from "../lib/ContentContext";
 import { Container } from "../components/ui/Container";
-import { Reveal } from "../components/ui/Reveal";
 import { InquiryForm } from "../components/forms/InquiryForm";
 import { PageHero } from "../components/sections/shared";
 import { breadcrumbJsonLd, useSeo } from "../lib/seo";
 
 export function InvitePage() {
+  const { pageHeaders, headings } = useContent();
   useSeo({
     title: "Invite David Owusu to Speak",
     description:
@@ -21,21 +22,19 @@ export function InvitePage() {
   return (
     <>
       <PageHero
-        eyebrow="Speaking & Engagements"
-        title="Invite David to Speak"
-        description="Share your event details and our team will respond with availability, requirements, and next steps."
+        title={pageHeaders.invite.title}
+        description={pageHeaders.invite.description}
       />
-      <section className="bg-white py-12 sm:py-16 lg:py-24">
+      <section className="bg-white py-16 sm:py-20 lg:py-28">
         <Container>
-          <Reveal className="mx-auto min-w-0 max-w-2xl">
+          <div className="min-w-0 max-w-3xl">
             <InquiryForm
               defaultType="Speaking Invitation"
-              eyebrow="Speaking Invitation"
-              title="Tell us about your event"
+              title={headings.inviteForm.heading}
               subjectLabel="Event name & preferred date(s)"
               messagePlaceholder="Describe your audience, theme, location, and what you're hoping David will address…"
             />
-          </Reveal>
+          </div>
         </Container>
       </section>
     </>

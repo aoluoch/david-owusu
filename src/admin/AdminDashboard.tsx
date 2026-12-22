@@ -1,97 +1,230 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ArrowRight, Plus } from "lucide-react";
+import type { BlogPost, EventItem, Submission } from "../types/content";
 import {
-  CalendarDays,
-  FileText,
-  Image,
-  Mail,
-  PlusCircle,
-  Settings,
-} from "lucide-react";
-import { listEvents, listPosts, listSubmissions } from "../lib/api";
-import { Card } from "./components/ui";
+  countUnreadSubmissions,
+  listEvents,
+  listPosts,
+  listSubmissions,
+} from "../lib/api";
+import { PageLoader } from "../components/ui/PageLoader";
+import { imageUrl } from "../lib/images";
+import { loadLibrary, type LibraryImage } from "../lib/mediaLibrary";
+import { cn } from "../lib/utils";
+import { AdminButtonLink, PageHeader, Section } from "./components/ui";
+
+interface Overview {
+  events: EventItem[];
+  posts: BlogPost[];
+  unread: number;
+  messages: Submission[];
+}
+
+const publishedNote = (items: { published?: boolean }[]) => {
+  const drafts = items.filter((item) => !item.published).length;
+  if (items.length === 0) return "None yet";
+  return drafts === 0
+    ? "All published"
+    : `${items.length - drafts} published, ${drafts} draft${drafts === 1 ? "" : "s"}`;
+};
+
+const shortcuts = [
+  { label: "Edit the home page", to: "/admin/content" },
+  { label: "Add photos to the gallery", to: "/admin/gallery" },
+  { label: "Manage events", to: "/admin/events" },
+  { label: "Manage articles", to: "/admin/blog" },
+];
 
 export function AdminDashboard() {
-  const [counts, setCounts] = useState({
-    events: 0,
-    posts: 0,
-    unread: 0,
-  });
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [images, setImages] = useState<LibraryImage[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([listEvents(), listPosts(), listSubmissions()]).then(
-      ([events, posts, submissions]) => {
-        setCounts({
-          events: events.length,
-          posts: posts.length,
-          unread: submissions.filter((s) => !s.read).length,
-        });
-      },
-    );
+    Promise.all([
+      listEvents(),
+      listPosts(),
+      countUnreadSubmissions(),
+      listSubmissions(5),
+    ])
+      .then(([events, posts, unread, messages]) =>
+        setOverview({ events, posts, unread, messages }),
+      )
+      .catch((e) =>
+        setError(e instanceof Error ? e.message : "Failed to load."),
+      );
   }, []);
 
-  const stats = [
-    { label: "Events", value: counts.events, icon: CalendarDays, to: "/admin/events" },
-    { label: "Blog Posts", value: counts.posts, icon: FileText, to: "/admin/blog" },
+  // Separate, so a storage problem never hides the rest of the dashboard.
+  useEffect(() => {
+    loadLibrary()
+      .then(setImages)
+      .catch(() => {});
+  }, []);
+
+  const stats = overview && [
     {
-      label: "Unread Messages",
-      value: counts.unread,
-      icon: Mail,
+      label: "Unread messages",
+      value: overview.unread,
+      note: overview.unread === 0 ? "You are up to date" : "Not opened yet",
       to: "/admin/messages",
+    },
+    {
+      label: "Events",
+      value: overview.events.length,
+      note: publishedNote(overview.events),
+      to: "/admin/events",
+    },
+    {
+      label: "Articles",
+      value: overview.posts.length,
+      note: publishedNote(overview.posts),
+      to: "/admin/blog",
     },
   ];
 
-  const actions = [
-    { label: "Edit Site Content", to: "/admin/content", icon: Settings },
-    { label: "New Event", to: "/admin/events/new", icon: PlusCircle },
-    { label: "New Blog Post", to: "/admin/blog/new", icon: PlusCircle },
-    { label: "Manage Gallery", to: "/admin/gallery", icon: Image },
-    { label: "View Messages", to: "/admin/messages", icon: Mail },
-  ];
-
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-navy">Dashboard</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Manage every part of the website from here.
-        </p>
-      </div>
+    <>
+      <PageHeader
+        title="Dashboard"
+        error={error}
+        actions={
+          <>
+            <AdminButtonLink to="/admin/blog/new" variant="ghost">
+              <Plus size={16} /> New article
+            </AdminButtonLink>
+            <AdminButtonLink to="/admin/events/new">
+              <Plus size={16} /> New event
+            </AdminButtonLink>
+          </>
+        }
+      />
 
-      <div className="grid gap-5 sm:grid-cols-3">
-        {stats.map(({ label, value, icon: Icon, to }) => (
-          <Link key={label} to={to}>
-            <Card className="transition hover:shadow-md">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-slate-500">{label}</p>
-                  <p className="mt-1 font-heading text-3xl font-bold text-navy">
-                    {value}
-                  </p>
-                </div>
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-royal/10 text-royal">
-                  <Icon size={22} />
-                </div>
-              </div>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      {!overview && !error && <PageLoader variant="inline" />}
 
-      <Card title="Quick Actions">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {actions.map(({ label, to, icon: Icon }) => (
+      {stats && (
+        <div className="mt-8 grid divide-y divide-white/20 bg-navy text-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {stats.map(({ label, value, note, to }) => (
             <Link
               key={label}
               to={to}
-              className="flex items-center gap-3 rounded-xl border border-gray-100 p-4 transition hover:border-royal hover:bg-royal/5"
+              className="flex items-center justify-between gap-4 px-6 py-5 transition-colors hover:bg-royal sm:block sm:py-8 lg:px-8"
             >
-              <Icon size={20} className="text-royal" />
-              <span className="text-sm font-semibold text-navy">{label}</span>
+              <span>
+                <span className="block text-sm">{label}</span>
+                <span className="mt-0.5 block text-sm text-white/65 sm:hidden">
+                  {note}
+                </span>
+              </span>
+              <span className="block font-heading text-4xl font-semibold tabular-nums sm:mt-3 lg:text-6xl">
+                {value}
+              </span>
+              <span className="mt-3 hidden text-sm text-white/65 sm:block">
+                {note}
+              </span>
             </Link>
           ))}
         </div>
-      </Card>
-    </div>
+      )}
+
+      <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-3">
+        {overview && (
+          <Section title="Latest messages" className="lg:col-span-2">
+            {overview.messages.length === 0 ? (
+              <p className="text-sm text-slate-600">
+                Messages sent through the website forms will show here.
+              </p>
+            ) : (
+              <ul className="divide-y divide-navy/10">
+                {overview.messages.map((m) => (
+                  <li key={m.id}>
+                    <Link
+                      to="/admin/messages"
+                      state={{ messageId: m.id }}
+                      className="group block py-3.5"
+                    >
+                      <span className="flex items-baseline justify-between gap-4">
+                        <span
+                          className={cn(
+                            "truncate transition-colors group-hover:text-royal",
+                            m.read
+                              ? "text-slate-700"
+                              : "font-semibold text-navy",
+                          )}
+                        >
+                          {m.name || "Anonymous"}
+                          {!m.read && (
+                            <span className="ml-2 text-xs font-medium text-royal">
+                              New
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 text-xs text-slate-500">
+                          {new Date(m.createdAt).toLocaleDateString(undefined, {
+                            dateStyle: "medium",
+                          })}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-sm text-slate-600">
+                        {m.type}: {m.message}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        )}
+
+        <Section title="Go to">
+          <ul className="divide-y divide-navy/10">
+            {shortcuts.map(({ label, to }) => (
+              <li key={to}>
+                <Link
+                  to={to}
+                  className="group flex items-center justify-between gap-3 py-3 text-sm font-medium text-navy transition-colors hover:text-royal"
+                >
+                  {label}
+                  <ArrowRight
+                    size={16}
+                    className="text-royal transition-transform group-hover:translate-x-1"
+                  />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      </div>
+
+      {images.length > 0 && (
+        <Section title="Latest images" className="mt-12">
+          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+            {images.slice(0, 6).map((image) => (
+              <li key={image.url} className="aspect-square overflow-hidden bg-light">
+                <img
+                  src={imageUrl(image.url, 480)}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+              </li>
+            ))}
+          </ul>
+          <Link
+            to="/admin/media"
+            className="group mt-5 inline-flex items-center gap-2 text-sm font-medium text-royal"
+          >
+            <span className="link-line">
+              See {images.length === 1 ? "your image" : `all ${images.length} images`}
+            </span>
+            <ArrowRight
+              size={16}
+              className="transition-transform group-hover:translate-x-1"
+            />
+          </Link>
+        </Section>
+      )}
+    </>
   );
 }

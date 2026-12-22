@@ -1,3 +1,4 @@
+import { sanitizeHtml } from "../../lib/sanitize";
 import { cn } from "../../lib/utils";
 
 interface RichTextProps {
@@ -7,13 +8,13 @@ interface RichTextProps {
 
 /**
  * Renders admin-authored HTML (from the RichTextEditor) with brand-styled
- * typography. Content originates from authenticated admins only.
+ * typography. Sanitized on every render, whatever the source.
  */
 export function RichText({ html, className }: RichTextProps) {
   return (
     <div
       className={cn("richtext", className)}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
     />
   );
 }

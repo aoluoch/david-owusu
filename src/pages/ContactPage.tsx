@@ -1,8 +1,10 @@
+import { useContent } from "../lib/ContentContext";
 import { ContactFAQ, ContactPanel } from "../components/sections/contact";
 import { PageHero } from "../components/sections/shared";
 import { breadcrumbJsonLd, useSeo } from "../lib/seo";
 
 export function ContactPage() {
+  const { pageHeaders } = useContent();
   useSeo({
     title: "Contact David Owusu",
     description:
@@ -19,9 +21,8 @@ export function ContactPage() {
   return (
     <>
       <PageHero
-        eyebrow="Contact"
-        title="Let's Start a Conversation"
-        description="Whether you'd like David to speak, coach, partner, or pray — we'd love to hear from you."
+        title={pageHeaders.contact.title}
+        description={pageHeaders.contact.description}
       />
       <ContactPanel />
       <ContactFAQ />

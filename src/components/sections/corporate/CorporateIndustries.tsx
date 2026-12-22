@@ -4,27 +4,26 @@ import { Reveal } from "../../ui/Reveal";
 import { SectionHeading } from "../../ui/SectionHeading";
 
 export function CorporateIndustries() {
-  const { corporate } = useContent();
+  const { corporate, headings } = useContent();
+  if (corporate.industries.length === 0) return null;
 
   return (
-    <section className="py-24 bg-white">
+    <section className="bg-light py-16 sm:py-20 lg:py-28">
       <Container>
         <SectionHeading
-          eyebrow="Industries"
-          heading="Industries Served"
-          subheading="Two decades of engagements across sectors — with a common thread of leadership, culture, and transformation."
+          {...headings.industries}
         />
         <Reveal>
-          <div className="flex flex-wrap justify-center gap-3">
+          <ul className="gap-x-8 sm:columns-2 lg:columns-3">
             {corporate.industries.map((industry) => (
-              <span
+              <li
                 key={industry}
-                className="px-5 py-2.5 rounded-full bg-light border border-gray-200 text-navy font-medium text-sm card-lift"
+                className="break-inside-avoid border-t border-navy/20 py-4 text-navy"
               >
                 {industry}
-              </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </Reveal>
       </Container>
     </section>

@@ -1,25 +1,36 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import type { BlogPost } from "../types/content";
 import { deletePost, listPosts } from "../lib/api";
 import { PageLoader } from "../components/ui/PageLoader";
-import { hasMediaUrl } from "../lib/utils";
-import { AdminButton, Card } from "./components/ui";
+import {
+  AdminButtonLink,
+  EmptyState,
+  IconButton,
+  PageHeader,
+  StatusTag,
+  Thumb,
+} from "./components/ui";
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString();
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
 export function AdminBlog() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const load = () => {
     setLoading(true);
+    setError(null);
     listPosts()
       .then(setPosts)
+      .catch((e) =>
+        setError(e instanceof Error ? e.message : "Failed to load."),
+      )
       .finally(() => setLoading(false));
   };
 
@@ -31,88 +42,63 @@ export function AdminBlog() {
     if (!post.id) return;
     if (!window.confirm(`Delete "${post.title}"? This cannot be undone.`))
       return;
-    await deletePost(post.id);
-    load();
+    try {
+      await deletePost(post.id);
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to delete.");
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-navy">Blog</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Write and manage articles for the blog.
-          </p>
-        </div>
-        <Link to="/admin/blog/new">
-          <AdminButton>
-            <Plus size={16} /> New Post
-          </AdminButton>
-        </Link>
-      </div>
+    <>
+      <PageHeader
+        title="Blog"
+        description="Articles, newest first."
+        error={error}
+        actions={
+          <AdminButtonLink to="/admin/blog/new">
+            <Plus size={16} /> New article
+          </AdminButtonLink>
+        }
+      />
 
-      <Card className="p-0">
+      <div className="mt-6">
         {loading ? (
           <PageLoader variant="inline" />
         ) : posts.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">
-            No posts yet. Write your first article.
-          </p>
+          !error && <EmptyState title="No articles yet">Write the first one. You can save it as a draft until it is ready.</EmptyState>
         ) : (
-          <div className="divide-y divide-gray-100">
+          <ul className="divide-y divide-navy/10 border-y border-navy/15">
             {posts.map((post) => (
-              <div
-                key={post.id}
-                className="flex items-center gap-4 p-4 hover:bg-gray-50"
-              >
-                {hasMediaUrl(post.coverImageUrl) ? (
-                  <img
-                    src={post.coverImageUrl}
-                    alt=""
-                    className="h-14 w-20 shrink-0 rounded-lg object-cover"
-                  />
-                ) : (
-                  <div className="h-14 w-20 shrink-0 rounded-lg bg-gray-100" />
-                )}
+              <li key={post.id} className="flex items-center gap-4 py-4 sm:gap-6">
+                <Thumb url={post.coverImageUrl} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-navy">
-                    {post.title}
-                  </p>
-                  <p className="truncate text-sm text-slate-500">
-                    {post.author && `${post.author} · `}
-                    {formatDate(post.publishedAt)}
-                  </p>
-                </div>
-                <span
-                  className={
-                    post.published
-                      ? "rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700"
-                      : "rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500"
-                  }
-                >
-                  {post.published ? "Published" : "Draft"}
-                </span>
-                <div className="flex items-center gap-1">
                   <Link
                     to={`/admin/blog/${post.id}`}
-                    className="rounded-lg p-2 text-slate-500 hover:bg-royal/10 hover:text-royal"
-                    title="Edit"
+                    className="font-heading text-lg font-semibold leading-snug text-navy transition-colors hover:text-royal"
                   >
-                    <Pencil size={16} />
+                    {post.title}
                   </Link>
-                  <button
-                    onClick={() => handleDelete(post)}
-                    className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
-                    title="Delete"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <p className="mt-0.5 text-sm text-slate-600">{[formatDate(post.publishedAt), post.author].filter(Boolean).join(", ")}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 sm:hidden">
+                    <StatusTag published={post.published} />
+                  </div>
                 </div>
-              </div>
+                <div className="hidden w-28 shrink-0 space-y-1 sm:block">
+                  <StatusTag published={post.published} />
+                </div>
+                <IconButton
+                  icon={Trash2}
+                  label={`Delete ${post.title}`}
+                  danger
+                  onClick={() => handleDelete(post)}
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </Card>
-    </div>
+      </div>
+    </>
   );
 }

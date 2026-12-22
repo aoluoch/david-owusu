@@ -1,14 +1,15 @@
+import { useContent } from "../lib/ContentContext";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays } from "lucide-react";
 import type { BlogPost } from "../types/content";
 import { listPosts } from "../lib/api";
-import { appwriteConfig, collectionChannel, subscribe } from "../lib/appwrite";
+import { subscribe } from "../lib/supabase";
 import { Container } from "../components/ui/Container";
-import { Reveal } from "../components/ui/Reveal";
+import { Globe } from "../components/ui/Globe";
 import { PageHero } from "../components/sections/shared";
 import { PageLoader } from "../components/ui/PageLoader";
-import { hasMediaUrl } from "../lib/utils";
+import { imageUrl } from "../lib/images";
+import { cn, hasMediaUrl } from "../lib/utils";
 import { breadcrumbJsonLd, useSeo } from "../lib/seo";
 
 function formatDate(iso: string): string {
@@ -23,6 +24,7 @@ function formatDate(iso: string): string {
 }
 
 export function BlogPage() {
+  const { pageHeaders } = useContent();
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -44,15 +46,13 @@ export function BlogPage() {
     const load = () =>
       listPosts({ publishedOnly: true })
         .then((p) => mounted && setPosts(p))
+        .catch(() => {})
         .finally(() => mounted && setLoading(false));
     load();
     // Live updates when posts are created/edited/deleted in the admin.
-    const unsubscribe = subscribe(
-      collectionChannel(appwriteConfig.blogCollectionId),
-      () => {
-        load();
-      },
-    );
+    const unsubscribe = subscribe(["blog_posts"], () => {
+      load();
+    });
     return () => {
       mounted = false;
       unsubscribe();
@@ -62,62 +62,79 @@ export function BlogPage() {
   return (
     <>
       <PageHero
-        eyebrow="Blog"
-        title="Insights on Leadership & Purpose"
-        description="Articles, reflections, and teaching from Dr. David Owusu on leadership, faith, business, and building enduring impact."
+        title={pageHeaders.blog.title}
+        description={pageHeaders.blog.description}
       />
 
-      <section className="py-24 bg-white">
+      <section className="bg-white py-16 sm:py-20 lg:py-28">
         <Container>
           {loading ? (
             <PageLoader variant="page" label="Loading articles" />
           ) : posts.length === 0 ? (
-            <p className="text-center text-slate-500">
-              No articles published yet. Check back soon.
+            <p className="text-lead text-navy">
+              No articles published yet. Please check back soon.
             </p>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <ul className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
               {posts.map((post, i) => (
-                <Reveal key={post.id ?? post.slug} delay={(i % 3) * 100}>
+                <li
+                  key={post.id ?? post.slug}
+                  className={cn(i === 0 && "sm:col-span-2 lg:col-span-3")}
+                >
                   <Link
                     to={`/blog/${post.slug}`}
-                    className="card-lift group flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-lg"
+                    className={cn(
+                      "group block",
+                      i === 0 && "grid gap-6 lg:grid-cols-12 lg:items-center lg:gap-8",
+                    )}
                   >
-                    <div className="flex h-56 items-center justify-center overflow-hidden bg-light">
-                      {hasMediaUrl(post.coverImageUrl) && (
+                    <div
+                      className={cn(
+                        "aspect-[3/2] overflow-hidden bg-navy",
+                        i === 0 && "lg:col-span-7",
+                      )}
+                    >
+                      {hasMediaUrl(post.coverImageUrl) ? (
                         <img
-                          src={post.coverImageUrl}
-                          alt={post.coverImageAlt}
-                          loading="lazy"
+                          src={imageUrl(post.coverImageUrl, i === 0 ? 1200 : 640)}
+                          alt=""
+                          loading={i === 0 ? "eager" : "lazy"}
                           decoding="async"
-                          width={640}
-                          height={448}
-                          className="h-full w-full object-contain p-3 transition duration-500 group-hover:scale-105"
+                          width={960}
+                          height={640}
+                          className="h-full w-full object-cover"
                         />
+                      ) : (
+                        <Globe className="-mr-10 ml-auto h-[140%] text-blue-200/40" />
                       )}
                     </div>
-                    <div className="flex flex-1 flex-col p-6">
-                      {post.tags?.[0] && (
-                        <span className="mb-3 inline-block w-fit rounded-full bg-royal/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-royal">
-                          {post.tags[0]}
-                        </span>
-                      )}
-                      <h3 className="mb-3 font-heading text-xl font-bold text-navy transition group-hover:text-royal">
+                    <div className={cn(i === 0 ? "lg:col-span-5" : "mt-5")}>
+                      <p className="text-sm text-slate-500">
+                        {[formatDate(post.publishedAt), post.tags[0]]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </p>
+                      <h2
+                        className={cn(
+                          "mt-2 text-navy transition-colors group-hover:text-royal",
+                          i === 0
+                            ? "text-title"
+                            : "text-2xl font-semibold tracking-tight",
+                        )}
+                      >
                         {post.title}
-                      </h3>
-                      <p className="mb-5 flex-1 text-sm leading-relaxed text-gray-500">
+                      </h2>
+                      <p className="mt-3 leading-relaxed text-slate-600">
                         {post.excerpt}
                       </p>
-                      <div className="flex items-center gap-2 text-xs text-gray-400">
-                        <CalendarDays size={14} />
-                        {formatDate(post.publishedAt)}
-                        {post.author && <span>· {post.author}</span>}
-                      </div>
+                      {post.author && (
+                        <p className="mt-4 text-sm text-navy">{post.author}</p>
+                      )}
                     </div>
                   </Link>
-                </Reveal>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </Container>
       </section>

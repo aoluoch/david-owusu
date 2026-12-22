@@ -10,6 +10,7 @@ import {
   Underline,
   Undo2,
 } from "lucide-react";
+import { sanitizeHtml } from "../../lib/sanitize";
 import { cn } from "../../lib/utils";
 
 interface RichTextEditorProps {
@@ -44,7 +45,7 @@ export function RichTextEditor({
   useEffect(() => {
     const el = ref.current;
     if (el && el.innerHTML !== value) {
-      el.innerHTML = value || "";
+      el.innerHTML = sanitizeHtml(value || "");
     }
   }, [value]);
 
@@ -62,7 +63,12 @@ export function RichTextEditor({
 
   const addLink = () => {
     const url = window.prompt("Link URL (include https://)");
-    if (url) exec("createLink", url);
+    if (!url) return;
+    if (!/^(https?:\/\/|mailto:|tel:|\/)/i.test(url.trim())) {
+      window.alert("Links must start with https://, mailto:, tel:, or /");
+      return;
+    }
+    exec("createLink", url.trim());
   };
 
   const commands: Command[][] = [
@@ -92,19 +98,19 @@ export function RichTextEditor({
   return (
     <div
       className={cn(
-        "rounded-lg border bg-white transition",
-        focused ? "border-royal ring-2 ring-royal/20" : "border-gray-300",
+        "rounded-md border bg-white transition-colors",
+        focused ? "border-royal ring-2 ring-royal/20" : "border-navy/25",
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-1 border-b border-gray-200 p-2">
+      <div className="flex flex-wrap items-center gap-1 border-b border-navy/15 p-2">
         <select
           onChange={(e) => {
             format(e.target.value);
             e.target.value = "p";
           }}
           defaultValue="p"
-          className="mr-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm text-slate-700"
+          className="mr-1 rounded-md border border-navy/25 bg-white px-2 py-1.5 text-sm text-navy"
           aria-label="Text style"
         >
           <option value="p">Paragraph</option>
@@ -116,7 +122,7 @@ export function RichTextEditor({
         {/* eslint-disable-next-line react-hooks/refs */}
         {commands.map((group, gi) => (
           <div key={gi} className="flex items-center gap-1">
-            {gi > 0 && <span className="mx-1 h-5 w-px bg-gray-200" />}
+            {gi > 0 && <span className="mx-1 h-5 w-px bg-navy/15" />}
             {group.map(({ icon: Ico, label, run }) => (
               <button
                 key={label}
@@ -125,7 +131,7 @@ export function RichTextEditor({
                 aria-label={label}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={run}
-                className="rounded-md p-1.5 text-slate-600 hover:bg-gray-100 hover:text-navy"
+                className="rounded-md p-2 text-slate-600 transition-colors hover:bg-royal/10 hover:text-royal"
               >
                 <Ico size={16} />
               </button>
@@ -136,7 +142,7 @@ export function RichTextEditor({
 
       <div className="relative">
         {isEmpty && !focused && (
-          <span className="pointer-events-none absolute left-4 top-3 text-gray-400">
+          <span className="pointer-events-none absolute left-4 top-3 text-slate-400">
             {placeholder}
           </span>
         )}
@@ -146,13 +152,14 @@ export function RichTextEditor({
           suppressContentEditableWarning
           role="textbox"
           aria-multiline="true"
+          aria-label={placeholder}
           onInput={emit}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);
             emit();
           }}
-          className="richtext min-h-40 px-4 py-3 outline-none"
+          className="richtext min-h-64 px-4 py-3 outline-none"
         />
       </div>
     </div>

@@ -9,7 +9,7 @@ interface ContainerProps extends HTMLAttributes<HTMLDivElement> {
 const sizes: Record<NonNullable<ContainerProps["size"]>, string> = {
   sm: "max-w-4xl",
   md: "max-w-5xl",
-  lg: "max-w-6xl",
+  lg: "max-w-7xl",
   xl: "max-w-7xl",
 };
 
@@ -21,7 +21,7 @@ export function Container({
 }: ContainerProps) {
   return (
     <div
-      className={cn(sizes[size], "mx-auto px-4 sm:px-6", className)}
+      className={cn(sizes[size], "mx-auto px-5 sm:px-8", className)}
       {...rest}
     >
       {children}

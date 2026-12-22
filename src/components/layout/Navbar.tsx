@@ -4,19 +4,12 @@ import { Menu, X } from "lucide-react";
 import { useContent } from "../../lib/ContentContext";
 import { cn } from "../../lib/utils";
 import { SmartButtonLink } from "../ui/Button";
+import { Container } from "../ui/Container";
 
 export function Navbar() {
   const { brand, nav, ctaButtons } = useContent();
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   useEffect(() => {
     // Route changes, including browser navigation, dismiss the mobile menu.
@@ -24,28 +17,31 @@ export function Navbar() {
     setOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
   return (
     <nav
-      className={cn(
-        "fixed top-0 left-0 w-full z-50 transition-all duration-300",
-        scrolled
-          ? "glass border-b border-gray-100 shadow-sm"
-          : "bg-transparent",
-      )}
+      aria-label="Main"
+      className="sticky top-0 z-50 border-b border-navy/10 bg-white"
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
-        <Link to="/" className="flex items-center gap-2">
-          <span
-            className={cn(
-              "font-heading text-xl font-bold transition-colors",
-              scrolled ? "text-navy" : "text-white",
-            )}
-          >
-            {brand.name}
-          </span>
+      <Container className="flex h-18 items-center justify-between gap-6">
+        <Link
+          to="/"
+          className="whitespace-nowrap font-heading text-xl font-semibold tracking-tight text-navy"
+        >
+          {brand.name}
         </Link>
 
-        <div className="hidden lg:flex items-center gap-8">
+        <div className="hidden h-full items-center gap-6 lg:flex xl:gap-8">
           {nav.map((item) => (
             <NavLink
               key={item.to}
@@ -53,77 +49,20 @@ export function Navbar() {
               end={item.to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "text-sm font-medium transition-colors",
-                  scrolled
-                    ? isActive
-                      ? "text-royal"
-                      : "text-slate-700 hover:text-royal"
-                    : isActive
-                      ? "text-gold"
-                      : "text-white/90 hover:text-gold",
-                )
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
-
-        <div className="hidden lg:flex items-center gap-3">
-          <SmartButtonLink to={ctaButtons.primary.to} variant="gold" size="md">
-            {ctaButtons.primary.label}
-          </SmartButtonLink>
-          <SmartButtonLink
-            to={ctaButtons.secondary.to}
-            variant={scrolled ? "outlineDark" : "outline"}
-            size="md"
-          >
-            {ctaButtons.secondary.label}
-          </SmartButtonLink>
-        </div>
-
-        <button
-          className={cn(
-            "lg:hidden p-2 rounded-lg transition",
-            scrolled
-              ? "text-navy hover:bg-black/5"
-              : "text-white hover:bg-white/10",
-          )}
-          onClick={() => setOpen((v) => !v)}
-          aria-label={open ? "Close menu" : "Open menu"}
-        >
-          {open ? <X size={24} /> : <Menu size={24} />}
-        </button>
-      </div>
-
-      <div
-        className={cn(
-          "lg:hidden overflow-hidden transition-[max-height] duration-300 glass border-t border-gray-100",
-          open ? "max-h-[500px]" : "max-h-0",
-        )}
-      >
-        <div className="flex flex-col space-y-3 px-4 py-6 sm:px-6">
-          {nav.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/"}
-              className={({ isActive }) =>
-                cn(
-                  "block text-base font-medium py-1 transition-colors",
+                  "flex h-full items-center border-b-2 pt-0.5 text-sm transition-colors",
                   isActive
-                    ? "text-royal"
-                    : "text-slate-700 hover:text-royal",
+                    ? "border-gold font-medium text-navy"
+                    : "border-transparent text-slate-600 hover:text-royal",
                 )
               }
             >
               {item.label}
             </NavLink>
           ))}
-          <div className="pt-3 flex flex-col gap-3">
-            <SmartButtonLink to={ctaButtons.primary.to} variant="primary" size="md">
-              {ctaButtons.primary.label}
-            </SmartButtonLink>
+        </div>
+
+        <div className="hidden items-center gap-3 lg:flex">
+          <span className="hidden xl:block">
             <SmartButtonLink
               to={ctaButtons.secondary.to}
               variant="outlineDark"
@@ -131,9 +70,57 @@ export function Navbar() {
             >
               {ctaButtons.secondary.label}
             </SmartButtonLink>
+          </span>
+          <SmartButtonLink to={ctaButtons.primary.to} variant="primary" size="md">
+            {ctaButtons.primary.label}
+          </SmartButtonLink>
+        </div>
+
+        <button
+          type="button"
+          className="-mr-2 rounded-md p-2 text-navy lg:hidden"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          aria-label={open ? "Close menu" : "Open menu"}
+        >
+          {open ? <X size={26} /> : <Menu size={26} />}
+        </button>
+      </Container>
+
+      {open && (
+        <div
+          id="mobile-menu"
+          className="absolute inset-x-0 top-full h-[calc(100dvh-4.5rem)] overflow-y-auto bg-navy px-5 pb-10 pt-4 sm:px-8 lg:hidden"
+        >
+          <ul className="divide-y divide-white/15">
+            {nav.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={item.to === "/"}
+                  className={({ isActive }) =>
+                    cn(
+                      "block py-3.5 font-heading text-2xl",
+                      isActive ? "text-gold" : "text-white",
+                    )
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-8 grid gap-3">
+            <SmartButtonLink to={ctaButtons.primary.to} variant="gold">
+              {ctaButtons.primary.label}
+            </SmartButtonLink>
+            <SmartButtonLink to={ctaButtons.secondary.to} variant="outline">
+              {ctaButtons.secondary.label}
+            </SmartButtonLink>
           </div>
         </div>
-      </div>
+      )}
     </nav>
   );
 }

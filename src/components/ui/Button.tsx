@@ -30,21 +30,21 @@ interface ActionButtonProps extends CommonProps {
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-royal text-white hover:bg-navy shadow-lg shadow-royal/20 hover:shadow-navy/30",
-  gold: "bg-gold text-navy hover:brightness-110 shadow-lg shadow-gold/25",
+    "bg-royal text-white hover:bg-navy",
+  gold: "bg-gold text-navy hover:bg-white",
   outline:
-    "border-2 border-white/40 text-white hover:bg-white/10 backdrop-blur",
+    "border border-white/40 text-white hover:border-white hover:bg-white hover:text-navy",
   outlineDark:
-    "border-2 border-gold text-gold hover:bg-gold hover:text-white",
+    "border border-navy/30 text-navy hover:border-navy hover:bg-navy hover:text-white",
 };
 
 const sizes: Record<Size, string> = {
-  md: "px-6 py-2.5 text-sm",
-  lg: "px-8 py-4 text-base",
+  md: "px-5 py-2.5 text-sm",
+  lg: "px-7 py-3.5 text-base",
 };
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60";
 
 function classes(variant: Variant, size: Size, className?: string) {
   return cn(base, variants[variant], sizes[size], className);

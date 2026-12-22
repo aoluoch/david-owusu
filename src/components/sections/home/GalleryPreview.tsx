@@ -1,67 +1,66 @@
-import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useContent } from "../../../lib/ContentContext";
-import {
-  optimizedImageSrcSet,
-  optimizedImageUrl,
-} from "../../../lib/appwrite";
-import { hasMediaUrl } from "../../../lib/utils";
+import { imageSrcSet, imageUrl } from "../../../lib/images";
+import { cn, hasMediaUrl } from "../../../lib/utils";
 import { Container } from "../../ui/Container";
 import { Reveal } from "../../ui/Reveal";
 import { SectionHeading } from "../../ui/SectionHeading";
 
+/** One large picture with up to four smaller ones beside it. */
 export function GalleryPreview() {
-  const { galleryPreview } = useContent();
+  const { galleryPreview, headings } = useContent();
+  const images = galleryPreview.filter((img) => hasMediaUrl(img.url));
+  if (images.length === 0) return null;
+  const shown = images.slice(0, images.length >= 5 ? 5 : images.length >= 3 ? 3 : 1);
 
   return (
-    <section id="gallery" className="py-24 bg-light">
+    <section id="gallery" className="bg-light py-16 sm:py-20 lg:py-28">
       <Container>
         <SectionHeading
-          eyebrow="Gallery"
-          heading="Moments of Impact"
-          subheading="A glimpse into conferences, executive engagements, community outreach, and international tours."
+          {...headings.gallery}
         />
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {galleryPreview
-            .filter((img) => hasMediaUrl(img.url))
-            .map((img, i) => (
-            <Reveal key={(img.url || img.alt) + i} delay={(i % 4) * 100}>
-              <div className="card-lift relative rounded-xl overflow-hidden group">
-                <img
-                  className="h-56 w-full bg-light object-cover transition duration-700 group-hover:scale-110"
-                  loading={i < 4 ? "eager" : "lazy"}
-                  decoding="async"
-                  width={640}
-                  height={448}
-                  src={optimizedImageUrl(img.url, {
-                    width: 640,
-                    quality: 70,
-                    output: "webp",
-                  })}
-                  srcSet={optimizedImageSrcSet(img.url, [400, 640, 960], 70)}
-                  sizes="(min-width: 768px) 25vw, 50vw"
-                  alt={img.alt}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-navy/80 via-navy/0 to-transparent opacity-0 group-hover:opacity-100 transition" />
-                {img.category && (
-                  <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-white/90 text-navy text-xs font-semibold uppercase tracking-widest opacity-0 group-hover:opacity-100 transition">
-                    {img.category}
-                  </span>
-                )}
-              </div>
-            </Reveal>
-          ))}
-        </div>
-
-        <div className="mt-12 text-center">
-          <Link
-            to="/gallery"
-            className="inline-flex items-center gap-2 font-semibold text-royal hover:text-gold transition"
+        <Reveal>
+          <div
+            className={cn(
+              "grid grid-cols-2 gap-3 sm:gap-4",
+              shown.length === 5 && "lg:grid-cols-4",
+              shown.length === 3 && "lg:grid-cols-3",
+            )}
           >
-            View Full Gallery <ArrowRight size={18} />
-          </Link>
-        </div>
+            {shown.map((img, i) => (
+              <img
+                key={img.url + i}
+                className={cn(
+                  "h-full w-full bg-navy/10 object-cover",
+                  i === 0 ? "col-span-2 row-span-2 aspect-[4/3]" : "aspect-[4/3]",
+                )}
+                loading="lazy"
+                decoding="async"
+                width={960}
+                height={720}
+                src={imageUrl(img.url, i === 0 ? 960 : 480)}
+                srcSet={imageSrcSet(img.url)}
+                sizes={
+                  i === 0
+                    ? "(min-width: 1024px) 50vw, 100vw"
+                    : "(min-width: 1024px) 25vw, 50vw"
+                }
+                alt={img.alt}
+              />
+            ))}
+          </div>
+        </Reveal>
+        <Link
+          to="/gallery"
+          className="group mt-8 inline-flex items-center gap-2 font-medium text-royal"
+        >
+          <span className="link-line">View the full gallery</span>
+          <ArrowRight
+            size={18}
+            className="transition-transform group-hover:translate-x-1"
+          />
+        </Link>
       </Container>
     </section>
   );

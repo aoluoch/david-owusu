@@ -31,7 +31,6 @@ export function LeadershipPage() {
   return (
     <>
       <PageHero
-        eyebrow={pageHeaders.leadership.eyebrow}
         title={pageHeaders.leadership.title}
         description={pageHeaders.leadership.description}
       />

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Calendar, MapPin } from "lucide-react";
 import type { EventItem } from "../types/content";
 import { getEventBySlug } from "../lib/api";
+import { PageHero } from "../components/sections/shared";
+import { ButtonLink } from "../components/ui/Button";
 import { Container } from "../components/ui/Container";
 import { RichText } from "../components/ui/RichText";
 import { EventRegistrationButton } from "../components/sections/events";
@@ -57,8 +58,6 @@ export function EventDetailPage() {
     return (
       <PageLoader
         variant="page"
-        tone="dark"
-        className="min-h-screen hero-gradient"
         label="Loading event"
       />
     );
@@ -66,106 +65,66 @@ export function EventDetailPage() {
 
   if (!event) {
     return (
-      <div className="pt-40 pb-32">
-        <Container>
-          <div className="text-center">
-            <h1 className="font-heading text-3xl font-bold text-navy mb-4">
-              Event not found
-            </h1>
-            <Link to="/events" className="text-royal font-semibold">
-              ← Back to all events
-            </Link>
-          </div>
-        </Container>
-      </div>
+      <PageHero
+        title="Event not found"
+        description="This event may have been removed or renamed."
+      >
+        <ButtonLink to="/events">See all events</ButtonLink>
+      </PageHero>
     );
   }
 
   return (
     <>
-      <section className="hero-gradient pt-36 pb-20 lg:pt-44">
-        <Container>
-          <Link
-            to="/events"
-            className="inline-flex items-center gap-2 text-blue-100 hover:text-gold transition mb-6 text-sm font-semibold"
-          >
-            <ArrowLeft size={16} /> All Events
-          </Link>
-          <h1 className="font-heading text-4xl md:text-5xl font-bold text-white leading-tight mb-6 max-w-3xl">
-            {event.title}
-          </h1>
-          <div className="flex flex-wrap items-center gap-5 text-blue-100">
-            <span className="inline-flex items-center gap-2">
-              <Calendar size={18} className="text-gold" /> {event.date}
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <MapPin size={18} className="text-gold" /> {event.location}
-            </span>
-          </div>
-        </Container>
-      </section>
+      <PageHero
+        title={event.title}
+        description={[event.date, event.location].filter(Boolean).join(", ")}
+      >
+        <EventRegistrationButton event={event} size="lg" />
+      </PageHero>
 
-      <section className="py-16 lg:py-24 bg-white">
+      <section className="bg-white py-16 sm:py-20 lg:py-28">
         <Container>
-          <div className="grid lg:grid-cols-3 gap-12">
-            <div className="lg:col-span-2">
-              {hasMediaUrl(event.imageUrl) && (
-                <div className="mb-10 flex max-h-[520px] min-h-72 items-center justify-center overflow-hidden rounded-2xl bg-light shadow-lg">
-                  <img
-                    src={event.imageUrl}
-                    alt={event.imageAlt}
-                    loading="eager"
-                    decoding="async"
-                    fetchPriority="high"
-                    width={1200}
-                    height={675}
-                    className="max-h-[520px] w-full object-contain p-3"
-                  />
-                </div>
-              )}
+          {hasMediaUrl(event.imageUrl) && (
+            <img
+              src={event.imageUrl}
+              alt={event.imageAlt}
+              decoding="async"
+              fetchPriority="high"
+              width={1200}
+              height={675}
+              className="mb-14 max-h-[40rem] w-full bg-light object-contain"
+            />
+          )}
+          <div className="grid gap-12 lg:grid-cols-12 lg:gap-8">
+            <div className="min-w-0 lg:col-span-7">
               {event.body ? (
-                <RichText html={event.body} />
+                <RichText html={event.body} className="text-lg" />
               ) : (
-                event.description && (
-                  <p className="text-lg leading-relaxed text-slate-600">
-                    {event.description}
-                  </p>
-                )
+                <p className="text-lead text-navy">{event.description}</p>
               )}
             </div>
-
-            <aside className="lg:col-span-1">
-              <div className="sticky top-28 rounded-2xl border border-gray-100 shadow-lg p-7 bg-light">
-                <h2 className="font-heading text-xl font-bold text-navy mb-4">
-                  Event Details
-                </h2>
-                <dl className="space-y-4 text-sm">
-                  <div>
-                    <dt className="text-gray-500">Date</dt>
-                    <dd className="font-semibold text-navy">{event.date}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-gray-500">Location</dt>
-                    <dd className="font-semibold text-navy">{event.location}</dd>
-                  </div>
-                </dl>
-                <div className="mt-6">
-                  <EventRegistrationButton
-                    event={event}
-                    variant="primary"
-                    size="md"
-                    className="w-full"
-                  />
-                </div>
-              </div>
+            <aside className="lg:col-span-4 lg:col-start-9">
+              <dl className="border-b border-navy/20 lg:sticky lg:top-32">
+                {[
+                  ["Date", event.date],
+                  ["Location", event.location],
+                ]
+                  .filter(([, value]) => value)
+                  .map(([label, value]) => (
+                    <div key={label} className="border-t border-navy/20 py-5">
+                      <dt className="text-slate-500">{label}</dt>
+                      <dd className="mt-1 text-lg font-medium text-navy">{value}</dd>
+                    </div>
+                  ))}
+              </dl>
             </aside>
           </div>
-          <nav aria-label="Related pages" className="mt-12 border-t border-gray-100 pt-8 text-sm">
-            <Link to="/events" className="font-semibold text-royal hover:text-gold">
+          <nav aria-label="Related pages" className="mt-16 flex flex-wrap gap-x-8 gap-y-3">
+            <Link to="/events" className="link-line font-medium text-royal">
               Browse all events
             </Link>
-            <span className="mx-3 text-gray-300" aria-hidden>•</span>
-            <Link to="/invite" className="font-semibold text-royal hover:text-gold">
+            <Link to="/invite" className="link-line font-medium text-royal">
               Invite David to speak
             </Link>
           </nav>

@@ -31,7 +31,6 @@ export function AboutPage() {
   return (
     <>
       <PageHero
-        eyebrow={pageHeaders.about.eyebrow}
         title={pageHeaders.about.title}
         description={pageHeaders.about.description}
         imageUrl={about.heroImage}

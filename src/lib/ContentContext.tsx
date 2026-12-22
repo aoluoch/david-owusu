@@ -11,18 +11,12 @@ import {
 import type { SiteContent } from "../types/content";
 import { emptySiteContent } from "../data/siteContent";
 import { fetchSiteContent } from "./api";
-import {
-  appwriteConfig,
-  collectionChannel,
-  isAppwriteConfigured,
-  isPublicAppwriteContentEnabled,
-  subscribe,
-} from "./appwrite";
+import { isSupabaseConfigured, subscribe } from "./supabase";
 
 interface ContentContextValue {
   content: SiteContent;
   loading: boolean;
-  source: "empty" | "appwrite";
+  source: "empty" | "supabase";
   refresh: () => Promise<void>;
 }
 
@@ -36,19 +30,19 @@ const ContentContext = createContext<ContentContextValue>({
 export function ContentProvider({ children }: { children: ReactNode }) {
   const [content, setContent] = useState<SiteContent>(emptySiteContent);
   const [loading, setLoading] = useState<boolean>(
-    isAppwriteConfigured && isPublicAppwriteContentEnabled,
+    isSupabaseConfigured,
   );
-  const [source, setSource] = useState<"empty" | "appwrite">("empty");
+  const [source, setSource] = useState<"empty" | "supabase">("empty");
 
   /** Re-fetch content without toggling the loading flag (for live updates). */
   const applyLatest = useCallback(async () => {
     const data = await fetchSiteContent();
     setContent(data);
-    setSource("appwrite");
+    setSource("supabase");
   }, []);
 
   const refresh = useCallback(async () => {
-    if (!isAppwriteConfigured) return;
+    if (!isSupabaseConfigured) return;
     setLoading(true);
     try {
       await applyLatest();
@@ -59,12 +53,12 @@ export function ContentProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    if (!isAppwriteConfigured || !isPublicAppwriteContentEnabled) return;
+    if (!isSupabaseConfigured) return;
     fetchSiteContent()
       .then((data) => {
         if (!mounted) return;
         setContent(data);
-        setSource("appwrite");
+        setSource("supabase");
       })
       .catch(() => {})
       .finally(() => {
@@ -76,20 +70,13 @@ export function ContentProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Live updates: whenever the site-content document or an event changes in
-  // Appwrite, re-fetch so the public site reflects admin edits without a manual
+  // the database, re-fetch so the public site reflects admin edits without a manual
   // page refresh.
   useEffect(() => {
-    if (!isAppwriteConfigured || !isPublicAppwriteContentEnabled) return;
-    const unsubscribe = subscribe(
-      [
-        collectionChannel(appwriteConfig.siteContentCollectionId),
-        collectionChannel(appwriteConfig.eventsCollectionId),
-      ],
-      () => {
-        applyLatest().catch(() => {});
-      },
-    );
-    return unsubscribe;
+    if (!isSupabaseConfigured) return;
+    return subscribe(["site_content", "events"], () => {
+      applyLatest().catch(() => {});
+    });
   }, [applyLatest]);
 
   const value = useMemo(

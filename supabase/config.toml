@@ -1,0 +1,5 @@
+project_id = "tlfnimcqlfvlrycsvusg"
+
+# compress-image checks the caller's admin rights itself (see its index.ts).
+[functions.compress-image]
+verify_jwt = false

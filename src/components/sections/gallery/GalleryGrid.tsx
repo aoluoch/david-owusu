@@ -1,17 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useContent } from "../../../lib/ContentContext";
-import {
-  optimizedImageSrcSet,
-  optimizedImageUrl,
-} from "../../../lib/appwrite";
+import { imageSrcSet, imageUrl } from "../../../lib/images";
 import { cn, hasMediaUrl } from "../../../lib/utils";
 import { Container } from "../../ui/Container";
-import { Reveal } from "../../ui/Reveal";
 
-const THUMB_WIDTHS = [400, 640, 960] as const;
-const THUMB_SIZES =
-  "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw";
+const THUMB_SIZES = "(min-width: 1024px) 33vw, 50vw";
 const LIGHTBOX_WIDTH = 1600;
 
 export function GalleryGrid() {
@@ -20,6 +14,11 @@ export function GalleryGrid() {
   const [lightbox, setLightbox] = useState<{ url: string; alt: string } | null>(
     null,
   );
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (lightbox) dialogRef.current?.showModal();
+  }, [lightbox]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -38,94 +37,99 @@ export function GalleryGrid() {
     [activeCategory, galleryPreview],
   );
 
+  if (!galleryPreview.some((img) => hasMediaUrl(img.url))) {
+    return (
+      <section className="bg-white py-16 sm:py-20 lg:py-28">
+        <Container>
+          <p className="text-lead text-navy">
+            Photos are on their way. Please check back soon.
+          </p>
+        </Container>
+      </section>
+    );
+  }
+
   return (
-    <section className="bg-white py-24">
+    <section className="bg-white py-12 lg:py-20">
       <Container>
-        <div className="mb-12 flex flex-wrap justify-center gap-3">
-          {categories.map((cat) => (
+        {categories.length > 2 && (
+          <div className="mb-10 flex flex-wrap gap-x-7 gap-y-3 border-b border-navy/20">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                aria-pressed={activeCategory === cat}
+                onClick={() => setActiveCategory(cat)}
+                className={cn(
+                  "-mb-px border-b-2 pb-3 transition-colors",
+                  activeCategory === cat
+                    ? "border-gold font-medium text-navy"
+                    : "border-transparent text-slate-600 hover:text-royal",
+                )}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          {filtered.map((img, i) => (
             <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
+              key={img.url + i}
+              type="button"
+              onClick={() => setLightbox(img)}
+              aria-label={`Enlarge photo${img.alt ? `: ${img.alt}` : ""}`}
               className={cn(
-                "rounded-full border px-5 py-2.5 text-sm font-semibold transition",
-                activeCategory === cat
-                  ? "border-royal bg-royal text-white"
-                  : "border-gray-200 bg-white text-navy hover:border-royal",
+                "group block overflow-hidden bg-light",
+                i === 0 && "col-span-2 lg:row-span-2",
               )}
             >
-              {cat}
+              <img
+                src={imageUrl(img.url, 640)}
+                srcSet={imageSrcSet(img.url)}
+                sizes={i === 0 ? "(min-width: 1024px) 66vw, 100vw" : THUMB_SIZES}
+                alt={img.alt}
+                loading={i < 6 ? "eager" : "lazy"}
+                decoding="async"
+                width={960}
+                height={720}
+                className="aspect-[4/3] h-full w-full object-cover transition-opacity group-hover:opacity-85"
+              />
             </button>
           ))}
         </div>
-
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {filtered.map((img, i) => {
-            const eager = i < 8;
-            return (
-              <Reveal key={img.url + i} delay={(i % 4) * 80}>
-                <button
-                  type="button"
-                  onClick={() => setLightbox(img)}
-                  className="card-lift group relative w-full overflow-hidden rounded-2xl text-left"
-                >
-                  <img
-                    src={optimizedImageUrl(img.url, {
-                      width: 640,
-                      quality: 70,
-                      output: "webp",
-                    })}
-                    srcSet={optimizedImageSrcSet(img.url, THUMB_WIDTHS, 70)}
-                    sizes={THUMB_SIZES}
-                    alt={img.alt}
-                    loading={eager ? "eager" : "lazy"}
-                    fetchPriority={eager ? "high" : "low"}
-                    decoding="async"
-                    width={640}
-                    height={512}
-                    className="h-64 w-full bg-light object-cover transition duration-700 group-hover:scale-110"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-navy/80 via-navy/0 to-transparent opacity-0 transition group-hover:opacity-100" />
-                  {img.category && (
-                    <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-navy opacity-0 transition group-hover:opacity-100">
-                      {img.category}
-                    </span>
-                  )}
-                </button>
-              </Reveal>
-            );
-          })}
-        </div>
       </Container>
 
-      {lightbox && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-navy/90 p-6 backdrop-blur"
-          onClick={() => setLightbox(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <button
-            onClick={() => setLightbox(null)}
-            className="absolute top-6 right-6 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
-            aria-label="Close"
-          >
-            <X size={22} />
-          </button>
-          <img
-            src={optimizedImageUrl(lightbox.url, {
-              width: LIGHTBOX_WIDTH,
-              quality: 80,
-              output: "webp",
-            })}
-            alt={lightbox.alt}
-            decoding="async"
-            width={LIGHTBOX_WIDTH}
-            height={1200}
-            className="max-h-[85vh] max-w-full rounded-2xl bg-navy/40 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
+      <dialog
+        ref={dialogRef}
+        aria-label="Enlarged photo"
+        onClose={() => setLightbox(null)}
+        onClick={() => dialogRef.current?.close()}
+        className="m-auto max-h-none max-w-none bg-transparent p-4 backdrop:bg-navy/95"
+      >
+        {lightbox && (
+          <figure>
+            <img
+              src={imageUrl(lightbox.url, LIGHTBOX_WIDTH)}
+              alt={lightbox.alt}
+              decoding="async"
+              className="max-h-[82vh] max-w-full object-contain"
+              onClick={(e) => e.stopPropagation()}
+            />
+            <figcaption className="mt-3 flex items-start justify-between gap-6 text-blue-100">
+              <span>{lightbox.alt}</span>
+              <button
+                type="button"
+                aria-label="Close photo"
+                className="shrink-0 rounded-md p-1 text-white hover:text-gold"
+              >
+                <X size={26} />
+              </button>
+            </figcaption>
+          </figure>
+        )}
+      </dialog>
     </section>
   );
 }

@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { imageSrcSet } from "../../../lib/images";
 import { hasMediaUrl } from "../../../lib/utils";
 import { Container } from "../../ui/Container";
+import { Globe } from "../../ui/Globe";
 
 interface PageHeroProps {
-  eyebrow?: string;
   title: string;
   description?: string;
   imageUrl?: string;
@@ -11,62 +12,47 @@ interface PageHeroProps {
 }
 
 export function PageHero({
-  eyebrow,
   title,
   description,
   imageUrl,
   children,
 }: PageHeroProps) {
+  const hasImage = hasMediaUrl(imageUrl);
   return (
-    <section className="hero-gradient relative overflow-hidden pt-28 pb-16 sm:pt-36 sm:pb-24 lg:pt-44 lg:pb-32">
-      <div
-        aria-hidden
-        className="absolute inset-0 opacity-10"
-        style={{
-          backgroundImage:
-            "url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22none%22 stroke=%22white%22 stroke-width=%220.5%22/></svg>')",
-          backgroundSize: "500px",
-        }}
-      />
-      <div
-        aria-hidden
-        className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-gold/20 blur-3xl"
-      />
-
-      <Container>
-        <div className="relative grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
-          <div className="min-w-0 text-center lg:text-left">
-            {eyebrow && (
-              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-gold sm:text-sm">
-                {eyebrow}
-              </p>
-            )}
-            <h1 className="mb-4 font-heading text-3xl font-bold leading-tight text-white sm:mb-6 sm:text-4xl md:text-5xl lg:text-6xl">
+    <section className="relative overflow-hidden bg-light">
+      <Globe className="pointer-events-none absolute -right-32 -top-24 w-[34rem] text-royal/20 lg:right-0 lg:top-[-30%] lg:w-[46rem]" />
+      <Container className="relative">
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
+          <div
+            className={
+              hasImage
+                ? "py-14 sm:py-20 lg:col-span-7 lg:py-28"
+                : "py-14 sm:py-20 lg:col-span-9 lg:py-28"
+            }
+          >
+            <h1 className="text-display text-[clamp(2.25rem,5.4vw,4.5rem)] text-navy">
               {title}
             </h1>
             {description && (
-              <p className="mx-auto max-w-xl text-base leading-relaxed text-blue-100 sm:text-lg lg:mx-0">
+              <p className="mt-6 max-w-[54ch] text-lg leading-relaxed text-slate-600">
                 {description}
               </p>
             )}
             {children && <div className="mt-8">{children}</div>}
           </div>
-
-          {hasMediaUrl(imageUrl) && (
-            <div className="relative flex justify-center lg:justify-end">
-              <div className="absolute -inset-4 rounded-3xl bg-gold/30 blur-3xl" />
-              <img
-                src={imageUrl}
-                alt={title}
-                loading="eager"
-                decoding="async"
-                fetchPriority="high"
-                width={640}
-                height={800}
-                className="relative w-full max-w-80 rounded-3xl object-cover shadow-2xl ring-1 ring-white/10 md:max-w-96"
-                style={{ aspectRatio: "4/5" }}
-              />
-            </div>
+          {hasImage && (
+            <img
+              src={imageUrl}
+              srcSet={imageSrcSet(imageUrl)}
+              sizes="(min-width: 1024px) 40vw, 100vw"
+              alt=""
+              loading="eager"
+              decoding="async"
+              fetchPriority="high"
+              width={640}
+              height={800}
+              className="aspect-[4/5] w-full object-cover object-top lg:col-span-5 lg:aspect-auto lg:h-full"
+            />
           )}
         </div>
       </Container>

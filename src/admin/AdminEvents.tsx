@@ -1,20 +1,31 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Plus, Star, Trash2 } from "lucide-react";
 import type { EventItem } from "../types/content";
 import { deleteEvent, listEvents } from "../lib/api";
 import { PageLoader } from "../components/ui/PageLoader";
-import { hasMediaUrl } from "../lib/utils";
-import { AdminButton, Card } from "./components/ui";
+import {
+  AdminButtonLink,
+  EmptyState,
+  IconButton,
+  PageHeader,
+  StatusTag,
+  Thumb,
+} from "./components/ui";
 
 export function AdminEvents() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const load = () => {
     setLoading(true);
+    setError(null);
     listEvents()
       .then(setEvents)
+      .catch((e) =>
+        setError(e instanceof Error ? e.message : "Failed to load."),
+      )
       .finally(() => setLoading(false));
   };
 
@@ -26,92 +37,75 @@ export function AdminEvents() {
     if (!event.id) return;
     if (!window.confirm(`Delete "${event.title}"? This cannot be undone.`))
       return;
-    await deleteEvent(event.id);
-    load();
+    try {
+      await deleteEvent(event.id);
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to delete.");
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-navy">Events</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Manage events shown on the site and their detail pages.
-          </p>
-        </div>
-        <Link to="/admin/events/new">
-          <AdminButton>
-            <Plus size={16} /> New Event
-          </AdminButton>
-        </Link>
-      </div>
+    <>
+      <PageHeader
+        title="Events"
+        description="Events on the site and their detail pages."
+        error={error}
+        actions={
+          <AdminButtonLink to="/admin/events/new">
+            <Plus size={16} /> New event
+          </AdminButtonLink>
+        }
+      />
 
-      <Card className="p-0">
+      <div className="mt-6">
         {loading ? (
           <PageLoader variant="inline" />
         ) : events.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">
-            No events yet. Create your first one.
-          </p>
+          !error && <EmptyState title="No events yet">Create one and it appears on the Events page as soon as it is published.</EmptyState>
         ) : (
-          <div className="divide-y divide-gray-100">
+          <ul className="divide-y divide-navy/10 border-y border-navy/15">
             {events.map((event) => (
-              <div
-                key={event.id}
-                className="flex items-center gap-4 p-4 hover:bg-gray-50"
-              >
-                {hasMediaUrl(event.imageUrl) ? (
-                  <img
-                    src={event.imageUrl}
-                    alt=""
-                    className="h-14 w-20 shrink-0 rounded-lg object-cover"
-                  />
-                ) : (
-                  <div className="h-14 w-20 shrink-0 rounded-lg bg-gray-100" />
-                )}
+              <li key={event.id} className="flex items-center gap-4 py-4 sm:gap-6">
+                <Thumb url={event.imageUrl} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate font-semibold text-navy">
-                      {event.title}
-                    </p>
-                    {event.featured && (
-                      <Star size={14} className="shrink-0 text-gold" fill="currentColor" />
-                    )}
-                  </div>
-                  <p className="truncate text-sm text-slate-500">
-                    {event.date} · {event.location}
-                  </p>
-                </div>
-                <span
-                  className={
-                    event.published
-                      ? "rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700"
-                      : "rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500"
-                  }
-                >
-                  {event.published ? "Published" : "Draft"}
-                </span>
-                <div className="flex items-center gap-1">
                   <Link
                     to={`/admin/events/${event.id}`}
-                    className="rounded-lg p-2 text-slate-500 hover:bg-royal/10 hover:text-royal"
-                    title="Edit"
+                    className="font-heading text-lg font-semibold leading-snug text-navy transition-colors hover:text-royal"
                   >
-                    <Pencil size={16} />
+                    {event.title}
                   </Link>
-                  <button
-                    onClick={() => handleDelete(event)}
-                    className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
-                    title="Delete"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <p className="mt-0.5 text-sm text-slate-600">{[event.date, event.location].filter(Boolean).join(", ")}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 sm:hidden">
+                    <StatusTag published={event.published} />
+                    {event.featured && (
+                      <span className="inline-flex items-center gap-1.5 text-sm text-navy">
+                        <Star size={13} className="text-gold" fill="currentColor" />
+                        Featured
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
+                <div className="hidden w-28 shrink-0 space-y-1 sm:block">
+                  <StatusTag published={event.published} />
+                    {event.featured && (
+                      <span className="inline-flex items-center gap-1.5 text-sm text-navy">
+                        <Star size={13} className="text-gold" fill="currentColor" />
+                        Featured
+                      </span>
+                    )}
+                </div>
+                <IconButton
+                  icon={Trash2}
+                  label={`Delete ${event.title}`}
+                  danger
+                  onClick={() => handleDelete(event)}
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </Card>
-    </div>
+      </div>
+    </>
   );
 }

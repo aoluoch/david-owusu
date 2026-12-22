@@ -1,18 +1,18 @@
-import { Calendar, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { EventItem } from "../../../types/content";
 import { useContent } from "../../../lib/ContentContext";
-import { slugify, hasMediaUrl } from "../../../lib/utils";
+import { imageUrl } from "../../../lib/images";
+import { cn, hasMediaUrl, slugify } from "../../../lib/utils";
 import { EventRegistrationButton } from "../events/EventRegistrationButton";
 import { ButtonLink } from "../../ui/Button";
 import { Container } from "../../ui/Container";
+import { Globe } from "../../ui/Globe";
 import { Reveal } from "../../ui/Reveal";
 import { SectionHeading } from "../../ui/SectionHeading";
 
 interface UpcomingEventsProps {
   events?: EventItem[];
   limit?: number;
-  eyebrow?: string;
   heading?: string;
   subheading?: string;
   background?: "light" | "white";
@@ -22,93 +22,91 @@ interface UpcomingEventsProps {
 export function UpcomingEvents({
   events,
   limit,
-  eyebrow = "Upcoming Events",
-  heading = "Join Us at an Upcoming Event",
-  subheading = "Live conferences, executive gatherings, and international tours where you can encounter Dr. Owusu in person.",
+  heading,
+  subheading,
   background = "light",
   showRegistration = true,
 }: UpcomingEventsProps) {
   const site = useContent();
   const allItems = events ?? site.events;
   const items = limit === undefined ? allItems : allItems.slice(0, limit);
+  if (items.length === 0) return null;
 
   return (
     <section
-      id="events"
-      className={background === "light" ? "py-24 bg-light" : "py-24 bg-white"}
+      id={showRegistration ? "events" : undefined}
+      className={cn(
+        "py-16 sm:py-20 lg:py-28",
+        background === "light" ? "bg-light" : "bg-white",
+      )}
     >
       <Container>
         <SectionHeading
-          eyebrow={eyebrow}
-          heading={heading}
-          subheading={subheading}
+          heading={heading ?? site.headings.upcomingEvents.heading}
+          subheading={subheading ?? site.headings.upcomingEvents.subheading}
         />
-
-        <div className="grid md:grid-cols-2 gap-8">
-          {items.map((event, i) => {
-            const slug = event.slug ?? slugify(event.title);
-            const detailTo = `/events/${slug}`;
-            return (
-              <Reveal key={event.id ?? event.title} delay={i * 120}>
-                <article className="card-lift group rounded-2xl overflow-hidden shadow-lg bg-white h-full flex flex-col">
+        <Reveal>
+          <ul className="border-b border-navy/20">
+            {items.map((event) => {
+              const detailTo = `/events/${event.slug ?? slugify(event.title)}`;
+              return (
+                <li
+                  key={event.id ?? event.title}
+                  className="grid gap-6 border-t border-navy/20 py-8 md:grid-cols-[15rem_1fr] md:gap-8 lg:grid-cols-[18rem_1fr_auto] lg:items-center"
+                >
                   <Link
                     to={detailTo}
-                    className="relative flex h-64 items-center justify-center overflow-hidden bg-light"
+                    tabIndex={-1}
+                    aria-hidden
+                    className="block aspect-[3/2] overflow-hidden bg-navy"
                   >
-                    {hasMediaUrl(event.imageUrl) && (
+                    {hasMediaUrl(event.imageUrl) ? (
                       <img
-                        className="h-full w-full object-contain p-3 transition duration-500 group-hover:scale-105"
+                        className="h-full w-full object-cover"
                         loading="lazy"
                         decoding="async"
                         width={640}
-                        height={400}
-                        src={event.imageUrl}
-                        alt={event.imageAlt}
+                        height={427}
+                        src={imageUrl(event.imageUrl, 640)}
+                        alt=""
                       />
-                    )}
-                    {event.featured && (
-                      <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-gold text-navy text-xs font-semibold uppercase tracking-widest">
-                        Featured
-                      </span>
+                    ) : (
+                      <Globe className="-mr-10 ml-auto h-[140%] text-blue-200/40" />
                     )}
                   </Link>
-                  <div className="p-7 flex flex-col flex-1">
-                    <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 mb-3">
-                      <span className="inline-flex items-center gap-1.5 text-gold font-semibold">
-                        <Calendar size={16} /> {event.date}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <MapPin size={16} /> {event.location}
-                      </span>
-                    </div>
-                    <Link to={detailTo}>
-                      <h3 className="font-heading text-xl md:text-2xl font-bold text-navy mb-3 hover:text-royal transition">
+                  <div className="min-w-0">
+                    <p className="font-medium text-royal">
+                      {event.date}
+                      {event.location && (
+                        <span className="font-normal text-slate-500">
+                          , {event.location}
+                        </span>
+                      )}
+                    </p>
+                    <h3 className="mt-2 text-2xl font-semibold tracking-tight text-navy md:text-3xl">
+                      <Link to={detailTo} className="transition-colors hover:text-royal">
                         {event.title}
-                      </h3>
-                    </Link>
+                      </Link>
+                    </h3>
                     {event.description && (
-                      <p className="text-gray-500 text-sm leading-relaxed mb-6 flex-1">
+                      <p className="mt-3 max-w-[60ch] leading-relaxed text-slate-600">
                         {event.description}
                       </p>
                     )}
-                    <div className="flex flex-wrap gap-3">
-                      <ButtonLink to={detailTo} variant="primary" size="md">
-                        View Details
-                      </ButtonLink>
-                      {showRegistration && (
-                        <EventRegistrationButton
-                          event={event}
-                          variant="outlineDark"
-                          size="md"
-                        />
-                      )}
-                    </div>
                   </div>
-                </article>
-              </Reveal>
-            );
-          })}
-        </div>
+                  <div className="flex flex-wrap gap-3 md:col-start-2 lg:col-start-auto lg:flex-col">
+                    {showRegistration && (
+                      <EventRegistrationButton event={event} size="md" />
+                    )}
+                    <ButtonLink to={detailTo} variant="outlineDark" size="md">
+                      View details
+                    </ButtonLink>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Reveal>
       </Container>
     </section>
   );

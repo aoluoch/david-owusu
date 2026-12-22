@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { AdminButton, Input, Textarea } from "./ui";
+import { AdminButton, IconButton, Input, Textarea } from "./ui";
 
 function move<T>(items: T[], index: number, dir: -1 | 1): T[] {
   const target = index + dir;
@@ -10,47 +10,36 @@ function move<T>(items: T[], index: number, dir: -1 | 1): T[] {
   return next;
 }
 
-function RowControls({
-  onUp,
-  onDown,
-  onRemove,
-  disableUp,
-  disableDown,
+/** Reorder and remove controls for one entry of a list. */
+export function RowControls<T>({
+  items,
+  index,
+  onChange,
 }: {
-  onUp: () => void;
-  onDown: () => void;
-  onRemove: () => void;
-  disableUp: boolean;
-  disableDown: boolean;
+  items: T[];
+  index: number;
+  onChange: (next: T[]) => void;
 }) {
   return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        onClick={onUp}
-        disabled={disableUp}
-        title="Move up"
-        className="rounded-lg p-1.5 text-slate-500 hover:bg-gray-100 disabled:opacity-30"
-      >
-        <ArrowUp size={15} />
-      </button>
-      <button
-        type="button"
-        onClick={onDown}
-        disabled={disableDown}
-        title="Move down"
-        className="rounded-lg p-1.5 text-slate-500 hover:bg-gray-100 disabled:opacity-30"
-      >
-        <ArrowDown size={15} />
-      </button>
-      <button
-        type="button"
-        onClick={onRemove}
-        title="Remove"
-        className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
-      >
-        <Trash2 size={15} />
-      </button>
+    <div className="flex items-center">
+      <IconButton
+        icon={ArrowUp}
+        label="Move up"
+        disabled={index === 0}
+        onClick={() => onChange(move(items, index, -1))}
+      />
+      <IconButton
+        icon={ArrowDown}
+        label="Move down"
+        disabled={index === items.length - 1}
+        onClick={() => onChange(move(items, index, 1))}
+      />
+      <IconButton
+        icon={Trash2}
+        label="Remove"
+        danger
+        onClick={() => onChange(items.filter((_, i) => i !== index))}
+      />
     </div>
   );
 }
@@ -69,44 +58,31 @@ export function StringListEditor({
   placeholder?: string;
   addLabel?: string;
 }) {
-  const update = (index: number, value: string) =>
-    onChange(items.map((it, i) => (i === index ? value : it)));
+  const Control = multiline ? Textarea : Input;
 
   return (
     <div className="space-y-3">
       {items.map((item, index) => (
-        <div key={index} className="flex items-start gap-2">
-          <div className="flex-1">
-            {multiline ? (
-              <Textarea
-                value={item}
-                placeholder={placeholder}
-                onChange={(e) => update(index, e.target.value)}
-              />
-            ) : (
-              <Input
-                value={item}
-                placeholder={placeholder}
-                onChange={(e) => update(index, e.target.value)}
-              />
-            )}
-          </div>
-          <div className="pt-1">
-            <RowControls
-              onUp={() => onChange(move(items, index, -1))}
-              onDown={() => onChange(move(items, index, 1))}
-              onRemove={() => onChange(items.filter((_, i) => i !== index))}
-              disableUp={index === 0}
-              disableDown={index === items.length - 1}
-            />
-          </div>
+        <div
+          key={index}
+          className="flex flex-col items-end gap-1 sm:flex-row sm:items-start sm:gap-2"
+        >
+          <Control
+            value={item}
+            placeholder={placeholder}
+            aria-label={`${placeholder ?? "Item"} ${index + 1}`}
+            onChange={(
+              e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+            ) =>
+              onChange(
+                items.map((it, i) => (i === index ? e.target.value : it)),
+              )
+            }
+          />
+          <RowControls items={items} index={index} onChange={onChange} />
         </div>
       ))}
-      <AdminButton
-        variant="ghost"
-        type="button"
-        onClick={() => onChange([...items, ""])}
-      >
+      <AdminButton variant="ghost" onClick={() => onChange([...items, ""])}>
         <Plus size={16} /> {addLabel}
       </AdminButton>
     </div>
@@ -130,37 +106,25 @@ export function ItemListEditor<T>({
   addLabel?: string;
 }) {
   const update = (index: number, patch: Partial<T>) =>
-    onChange(
-      items.map((it, i) => (i === index ? { ...it, ...patch } : it)),
-    );
+    onChange(items.map((it, i) => (i === index ? { ...it, ...patch } : it)));
 
   return (
     <div className="space-y-4">
       {items.map((item, index) => (
-        <div
-          key={index}
-          className="rounded-xl border border-gray-200 bg-light p-4"
-        >
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+        <div key={index} className="rounded-md bg-light p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h3 className="font-heading text-base font-semibold text-navy">
               {itemLabel} {index + 1}
-            </span>
-            <RowControls
-              onUp={() => onChange(move(items, index, -1))}
-              onDown={() => onChange(move(items, index, 1))}
-              onRemove={() => onChange(items.filter((_, i) => i !== index))}
-              disableUp={index === 0}
-              disableDown={index === items.length - 1}
-            />
+            </h3>
+            <RowControls items={items} index={index} onChange={onChange} />
           </div>
-          <div className="space-y-3">
+          <div className="space-y-4">
             {renderItem(item, (patch) => update(index, patch))}
           </div>
         </div>
       ))}
       <AdminButton
         variant="ghost"
-        type="button"
         onClick={() => onChange([...items, template()])}
       >
         <Plus size={16} /> {addLabel}

@@ -1,66 +1,67 @@
-import { Quote, Star } from "lucide-react";
 import { useContent } from "../../../lib/ContentContext";
-import { hasMediaUrl } from "../../../lib/utils";
+import { cn, hasMediaUrl } from "../../../lib/utils";
 import { Container } from "../../ui/Container";
 import { Reveal } from "../../ui/Reveal";
 import { SectionHeading } from "../../ui/SectionHeading";
+import type { Testimonial } from "../../../types/content";
+
+function Quote({ item, lead }: { item: Testimonial; lead?: boolean }) {
+  return (
+    <figure
+      className={cn(
+        "flex h-full flex-col justify-between gap-8 border-t pt-6",
+        lead ? "border-gold" : "border-navy/20",
+      )}
+    >
+      <blockquote
+        className={
+          lead
+            ? "text-lead text-navy"
+            : "text-lg leading-relaxed text-slate-600"
+        }
+      >
+        “{item.quote}”
+      </blockquote>
+      <figcaption className="flex items-center gap-4">
+        {hasMediaUrl(item.photoUrl) && (
+          <img
+            className="h-14 w-14 rounded-full object-cover"
+            loading="lazy"
+            decoding="async"
+            width={112}
+            height={112}
+            src={item.photoUrl}
+            alt=""
+          />
+        )}
+        <span>
+          <span className="block font-medium text-navy">{item.name}</span>
+          <span className="block text-sm text-slate-500">{item.role}</span>
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
 
 export function Testimonials() {
-  const { testimonials } = useContent();
+  const { testimonials, headings } = useContent();
+  if (testimonials.length === 0) return null;
+  const [lead, ...others] = testimonials;
 
   return (
-    <section className="py-24 bg-white">
+    <section className="bg-white py-16 sm:py-20 lg:py-28">
       <Container>
         <SectionHeading
-          eyebrow="Testimonials"
-          heading="What Leaders Are Saying"
-          subheading="From executives, ministers, and public figures who have been mentored, coached, and shaped by Dr. Owusu."
+          {...headings.testimonials}
         />
-
-        <div className="grid md:grid-cols-3 gap-8">
-          {testimonials.map((t, i) => (
-            <Reveal key={t.name} delay={i * 120}>
-              <div className="card-lift relative p-8 rounded-2xl bg-light border border-gray-100 h-full">
-                <Quote
-                  className="absolute top-6 right-6 text-gold/25"
-                  size={44}
-                />
-                <div className="flex gap-1 text-gold mb-4">
-                  {Array.from({ length: t.rating ?? 5 }).map((_, k) => (
-                    <Star key={k} size={16} fill="currentColor" />
-                  ))}
-                </div>
-                <p className="text-gray-600 italic mb-6 leading-relaxed relative">
-                  “{t.quote}”
-                </p>
-                <div className="flex items-center gap-3">
-                  {hasMediaUrl(t.photoUrl) ? (
-                    <img
-                      className="h-12 w-12 rounded-full object-cover ring-2 ring-gold/30"
-                      loading="lazy"
-                      decoding="async"
-                      width={96}
-                      height={96}
-                      src={t.photoUrl}
-                      alt={t.name}
-                    />
-                  ) : (
-                    <div
-                      aria-hidden
-                      className="flex h-12 w-12 items-center justify-center rounded-full bg-royal/10 font-semibold text-royal ring-2 ring-gold/30"
-                    >
-                      {t.name.trim().charAt(0) || "?"}
-                    </div>
-                  )}
-                  <div>
-                    <p className="font-semibold text-navy text-sm">{t.name}</p>
-                    <p className="text-gray-400 text-xs">{t.role}</p>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
+        <Reveal className="grid gap-12 lg:grid-cols-2 lg:gap-x-8">
+          <div className={cn(others.length % 2 === 0 && "lg:col-span-2 lg:max-w-4xl")}>
+            <Quote item={lead} lead />
+          </div>
+          {others.map((item) => (
+            <Quote key={item.name} item={item} />
           ))}
-        </div>
+        </Reveal>
       </Container>
     </section>
   );

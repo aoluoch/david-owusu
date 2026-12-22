@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import type { BlogPost } from "../types/content";
 import { createPost, getPost, slugify, updatePost } from "../lib/api";
 import { PageLoader } from "../components/ui/PageLoader";
 import { RichTextEditor } from "../components/admin/RichTextEditor";
-import { AdminButton, Card, Field, Input, Textarea, Toggle } from "./components/ui";
+import {
+  AdminButton,
+  Field,
+  Input,
+  PageHeader,
+  Section,
+  Textarea,
+  Toggle,
+} from "./components/ui";
 import { MediaInput } from "./components/MediaInput";
 
 function toDateInput(iso: string): string {
@@ -37,6 +45,7 @@ export function AdminBlogEdit() {
   const [tagsText, setTagsText] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [loading, setLoading] = useState(!isNew);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,10 +53,12 @@ export function AdminBlogEdit() {
     if (isNew) return;
     getPost(id!)
       .then((p) => {
-        if (p) {
-          setForm(p);
-          setTagsText(p.tags.join(", "));
-        }
+        setForm(p);
+        setTagsText(p.tags.join(", "));
+      })
+      .catch((e) => {
+        setLoadFailed(true);
+        setError(e instanceof Error ? e.message : "Failed to load article.");
       })
       .finally(() => setLoading(false));
   }, [id, isNew]);
@@ -91,34 +102,24 @@ export function AdminBlogEdit() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/admin/blog"
-            className="rounded-lg p-2 text-slate-500 hover:bg-gray-100"
-          >
-            <ArrowLeft size={18} />
-          </Link>
-          <h1 className="font-heading text-2xl font-bold text-navy">
-            {isNew ? "New Post" : "Edit Post"}
-          </h1>
-        </div>
-        <AdminButton type="submit" disabled={saving}>
-          {saving && <Loader2 size={16} className="animate-spin" />}
-          Save Post
-        </AdminButton>
-      </div>
+    <form onSubmit={handleSubmit}>
+      <PageHeader
+        sticky
+        title={isNew ? "New article" : "Edit article"}
+        backTo="/admin/blog"
+        backLabel="Blog"
+        error={error}
+        actions={
+          <AdminButton type="submit" disabled={saving || loadFailed}>
+            {saving && <Loader2 size={16} className="animate-spin" />}
+            Save article
+          </AdminButton>
+        }
+      />
 
-      {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Card title="Article">
+      <div className="mt-8 grid gap-10 lg:grid-cols-3 lg:gap-12">
+        <div className="space-y-10 lg:col-span-2">
+          <Section title="Article">
             <div className="space-y-4">
               <Field label="Title">
                 <Input
@@ -143,19 +144,19 @@ export function AdminBlogEdit() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="Content">
+          <Section title="Content">
             <RichTextEditor
               value={form.body}
               onChange={(html) => set("body", html)}
               placeholder="Write your article…"
             />
-          </Card>
+          </Section>
         </div>
 
-        <div className="space-y-6">
-          <Card title="Publishing">
+        <div className="space-y-10">
+          <Section title="Publishing">
             <div className="space-y-4">
               <Toggle
                 checked={form.published}
@@ -188,9 +189,9 @@ export function AdminBlogEdit() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="Cover Image">
+          <Section title="Cover image">
             <div className="space-y-4">
               <MediaInput
                 value={form.coverImageUrl}
@@ -203,7 +204,7 @@ export function AdminBlogEdit() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
         </div>
       </div>
     </form>

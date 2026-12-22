@@ -35,7 +35,6 @@ export function CorporatePage() {
   return (
     <>
       <PageHero
-        eyebrow={pageHeaders.corporate.eyebrow}
         title={pageHeaders.corporate.title}
         description={pageHeaders.corporate.description}
       />

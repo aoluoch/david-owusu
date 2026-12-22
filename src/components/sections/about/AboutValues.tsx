@@ -5,32 +5,33 @@ import { Reveal } from "../../ui/Reveal";
 import { SectionHeading } from "../../ui/SectionHeading";
 
 export function AboutValues() {
-  const { about } = useContent();
+  const { about, headings } = useContent();
+  if (about.values.length === 0) return null;
 
   return (
-    <section className="py-24 bg-white">
+    <section className="bg-navy py-16 text-white sm:py-20 lg:py-28">
       <Container>
-        <SectionHeading
-          eyebrow="Core Values"
-          heading="What Guides His Leadership"
-        />
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {about.values.map((value, i) => (
-            <Reveal key={value.title} delay={i * 100}>
-              <div className="card-lift h-full p-8 rounded-2xl bg-light border border-gray-100 text-center">
-                <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-royal/10 text-royal flex items-center justify-center">
-                  <Icon name={value.icon} size={26} />
-                </div>
-                <h3 className="font-heading text-xl font-bold text-navy mb-2">
+        <SectionHeading {...headings.values} invert />
+        <Reveal>
+          <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+            {about.values.map((value) => (
+              <li key={value.title}>
+                <Icon
+                  name={value.icon}
+                  size={32}
+                  strokeWidth={1.3}
+                  className="text-gold"
+                />
+                <h3 className="mt-5 text-2xl font-semibold tracking-tight">
                   {value.title}
                 </h3>
-                <p className="text-gray-500 text-sm leading-relaxed">
+                <p className="mt-3 leading-relaxed text-blue-100">
                   {value.description}
                 </p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
+              </li>
+            ))}
+          </ul>
+        </Reveal>
       </Container>
     </section>
   );

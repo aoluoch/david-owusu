@@ -2,7 +2,6 @@ import "dotenv/config";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { Client, Databases, Query } from "node-appwrite";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE_URL = (process.env.SITE_URL || process.env.VITE_SITE_URL || "https://davidowusu.org")
@@ -39,12 +38,14 @@ const STATIC_META = {
 const NOINDEX_ROUTES = [
   "/admin",
   "/admin/login",
+  "/admin/reset-password",
   "/admin/content",
   "/admin/events",
   "/admin/events/new",
   "/admin/blog",
   "/admin/blog/new",
   "/admin/gallery",
+  "/admin/media",
   "/admin/messages",
 ];
 
@@ -145,7 +146,7 @@ function routeJsonLd(route) {
       description: description(route.item, route.type),
       image: route.item.coverImageUrl || undefined,
       datePublished: route.item.publishedAt,
-      dateModified: route.item.$updatedAt || route.item.publishedAt,
+      dateModified: route.item.updatedAt || route.item.publishedAt,
       author: { "@type": "Person", name: route.item.author || "David Owusu", url: `${SITE_URL}/about` },
       publisher: { "@id": `${SITE_URL}/#organization` },
       mainEntityOfPage: canonical,
@@ -175,39 +176,43 @@ function routeJsonLd(route) {
   return schemas;
 }
 
-async function listPublished(collectionId) {
-  const projectId = process.env.APPWRITE_PROJECT_ID || process.env.VITE_APPWRITE_PROJECT_ID;
-  if (!projectId) return [];
+/** Published rows only: the publishable key is subject to row level security. */
+async function listPublished(table, columns) {
+  const url = process.env.VITE_SUPABASE_URL;
+  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return [];
 
-  const client = new Client()
-    .setEndpoint(process.env.APPWRITE_ENDPOINT || process.env.VITE_APPWRITE_ENDPOINT || "https://cloud.appwrite.io/v1")
-    .setProject(projectId);
-  const apiKey = process.env.APPWRITE_API_KEY;
-  if (apiKey) client.setKey(apiKey);
-
-  const databases = new Databases(client);
-  const databaseId = process.env.VITE_APPWRITE_DATABASE_ID || "main";
-  const documents = [];
-  for (let offset = 0; ; offset += 100) {
-    const result = await databases.listDocuments({
-      databaseId,
-      collectionId,
-      queries: [Query.equal("published", true), Query.limit(100), Query.offset(offset)],
+  const pageSize = 500;
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const query = new URLSearchParams({
+      select: columns,
+      published: "eq.true",
+      order: "slug",
+      limit: String(pageSize),
+      offset: String(offset),
     });
-    documents.push(...result.documents);
-    if (result.documents.length < 100) break;
+    const response = await fetch(`${url.replace(/\/+$/, "")}/rest/v1/${table}?${query}`, {
+      headers: { apikey: key },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) throw new Error(`${table} request failed with HTTP ${response.status}`);
+    const page = await response.json();
+    rows.push(...page);
+    if (page.length < pageSize) break;
   }
-  return documents.filter((document) => {
-    if (validSlug(document.slug)) return true;
-    console.warn(`Skipping ${collectionId} document with invalid sitemap slug: ${document.slug || "(empty)"}`);
+  return rows.filter((row) => {
+    if (validSlug(row.slug)) return true;
+    console.warn(`Skipping ${table} row with invalid sitemap slug: ${row.slug || "(empty)"}`);
     return false;
   });
 }
 
 async function contentRoutes() {
-  const eventsId = process.env.VITE_APPWRITE_EVENTS_COLLECTION_ID || "events";
-  const blogId = process.env.VITE_APPWRITE_BLOG_COLLECTION_ID || "blog";
-  const [events, posts] = await Promise.all([listPublished(eventsId), listPublished(blogId)]);
+  const [events, posts] = await Promise.all([
+    listPublished("events", "slug,title,description,location,date:event_date,imageUrl:image_url,updatedAt:updated_at"),
+    listPublished("blog_posts", "slug,title,excerpt,author,coverImageUrl:cover_image_url,publishedAt:published_at,updatedAt:updated_at"),
+  ]);
   const routes = [
     ...events.map((item) => ({ path: `/events/${item.slug}`, type: "event", item })),
     ...posts.map((item) => ({ path: `/blog/${item.slug}`, type: "blog", item })),
@@ -223,7 +228,7 @@ async function contentRoutes() {
 }
 
 function lastModified(item) {
-  const value = item?.$updatedAt || item?.publishedAt;
+  const value = item?.updatedAt || item?.publishedAt;
   const date = value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date.toISOString() : undefined;
 }
@@ -332,46 +337,20 @@ async function generateRouteShells(dynamicRoutes) {
   console.log(`Generated ${routes.length} route-specific HTML entry points and 404.html.`);
 }
 
-export function shouldAbortSeoGeneration(error, env = process.env) {
+/** Bad data must stop a deploy; a backend outage should not. */
+export function shouldAbortSeoGeneration(error) {
   const message = String(error?.message || error || "").toLowerCase();
-
-  if (message.includes("readonly mode")) {
-    return false;
-  }
-
-  if (message.includes("duplicate published slug")) {
-    return true;
-  }
-
-  if (message.includes("invalid sitemap slug") || message.includes("site_url must")) {
-    return true;
-  }
-
-  if (env.CI || env.NODE_ENV === "production") {
-    return false;
-  }
-
-  return false;
+  return message.includes("duplicate published slug") || message.includes("site_url must");
 }
 
 async function main() {
   validSiteUrl(SITE_URL);
   let dynamicRoutes = [];
-  const appwriteSeoDisabled =
-    ["1", "true", "yes"].includes(String(process.env.DISABLE_APPWRITE_SEO || "").toLowerCase()) ||
-    !["1", "true", "yes"].includes(String(process.env.VITE_ENABLE_PUBLIC_APPWRITE_CONTENT || "").toLowerCase());
-
-  if (appwriteSeoDisabled) {
-    console.warn("Appwrite-backed SEO generation is disabled by default; using static public routes only.");
-  } else {
-    try {
-      dynamicRoutes = await contentRoutes();
-    } catch (error) {
-      console.error(`Unable to load published Appwrite content for SEO generation: ${error.message}`);
-      if (shouldAbortSeoGeneration(error)) {
-        process.exit(1);
-      }
-    }
+  try {
+    dynamicRoutes = await contentRoutes();
+  } catch (error) {
+    console.error(`Unable to load published content for SEO generation: ${error.message}`);
+    if (shouldAbortSeoGeneration(error)) process.exit(1);
   }
 
   if (process.argv.includes("--route-shells")) {

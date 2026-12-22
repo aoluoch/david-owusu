@@ -2,44 +2,87 @@
  * Content type definitions for the David Owusu website.
  *
  * These interfaces describe the shape of content used across the site.
- * They are also used to type responses from Contentful so that content
- * can be authored in the CMS and rendered directly by React components.
+ * Content is authored in the admin dashboard and rendered by React components.
  */
 
-export type IconName =
-  | "book-open"
-  | "compass"
-  | "briefcase"
-  | "trending-up"
-  | "heart-handshake"
-  | "building"
-  | "globe"
-  | "mic"
-  | "users"
-  | "award"
-  | "target"
-  | "eye"
-  | "sparkles"
-  | "shield"
-  | "graduation-cap"
-  | "handshake"
-  | "megaphone"
-  | "calendar"
-  | "map-pin"
-  | "mail"
-  | "phone";
+export const ICON_NAMES = [
+  "book-open",
+  "compass",
+  "briefcase",
+  "trending-up",
+  "heart-handshake",
+  "building",
+  "globe",
+  "mic",
+  "users",
+  "award",
+  "target",
+  "eye",
+  "sparkles",
+  "shield",
+  "graduation-cap",
+  "handshake",
+  "megaphone",
+  "calendar",
+  "map-pin",
+  "mail",
+  "phone",
+] as const;
+
+export type IconName = (typeof ICON_NAMES)[number];
 
 export interface NavLink {
   label: string;
   to: string;
 }
 
-/** The hero band (eyebrow + title + description) at the top of a page. */
+/** The title and introduction at the top of a page. */
 export interface PageHeader {
-  eyebrow: string;
   title: string;
   description: string;
 }
+
+export type PageKey =
+  | "about"
+  | "leadership"
+  | "corporate"
+  | "events"
+  | "blog"
+  | "gallery"
+  | "contact"
+  | "invite"
+  | "partner";
+
+/** Heading of one section of a page. */
+export interface SectionText {
+  heading: string;
+  subheading: string;
+}
+
+export type HeadingKey =
+  | "influence"
+  | "organizations"
+  | "upcomingEvents"
+  | "testimonials"
+  | "gallery"
+  | "biography"
+  | "values"
+  | "awards"
+  | "philosophy"
+  | "principles"
+  | "programs"
+  | "books"
+  | "speakingTopics"
+  | "corporateBio"
+  | "services"
+  | "industries"
+  | "eventsUpcoming"
+  | "eventsPast"
+  | "contactOffice"
+  | "contactForm"
+  | "faqs"
+  | "inviteForm"
+  | "partnerForm";
 
 export interface HeroContent {
   eyebrow?: string;
@@ -145,7 +188,7 @@ export interface Submission {
   subject?: string;
   message: string;
   read: boolean;
-  /** ISO date string (Appwrite `$createdAt`). */
+  /** ISO date string (set by the database). */
   createdAt: string;
 }
 
@@ -215,12 +258,8 @@ export interface SiteContent {
   brand: { name: string; tagline: string };
   nav: NavLink[];
   ctaButtons: { primary: NavLink; secondary: NavLink };
-  /** Editable page hero bands for the static content pages. */
-  pageHeaders: {
-    about: PageHeader;
-    leadership: PageHeader;
-    corporate: PageHeader;
-  };
+  pageHeaders: Record<PageKey, PageHeader>;
+  headings: Record<HeadingKey, SectionText>;
   hero: HeroContent;
   stats: Stat[];
   aboutPreview: AboutPreviewContent;

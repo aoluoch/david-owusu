@@ -1,12 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  Mail,
-  MailOpen,
-  Phone,
-  Building2,
-  Trash2,
-  RefreshCw,
-} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Mail, MailOpen, RefreshCw, Reply, Trash2 } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import type { Submission } from "../types/content";
 import {
   deleteSubmission,
@@ -15,15 +9,15 @@ import {
 } from "../lib/api";
 import { cn } from "../lib/utils";
 import { PageLoader } from "../components/ui/PageLoader";
-import { AdminButton, Card } from "./components/ui";
+import { EmptyState, IconButton, PageHeader } from "./components/ui";
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, withTime = true): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ""
     : d.toLocaleString(undefined, {
         dateStyle: "medium",
-        timeStyle: "short",
+        timeStyle: withTime ? "short" : undefined,
       });
 }
 
@@ -31,14 +25,34 @@ export function AdminMessages() {
   const [items, setItems] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const location = useLocation();
+  // The dashboard links straight to one message.
+  const [selectedId, setSelectedId] = useState<string | null>(
+    (location.state as { messageId?: string } | null)?.messageId ?? null,
+  );
+  const linkedId = useRef(selectedId);
   const [filter, setFilter] = useState<"all" | "unread">("all");
+
+  // Opening a message marks it as read, however it was opened.
+  const markRead = (id: string) => {
+    setItems((prev) =>
+      prev.map((x) => (x.id === id ? { ...x, read: true } : x)),
+    );
+    setSubmissionRead(id, true).catch(() => {
+      /* keep optimistic state */
+    });
+  };
 
   const load = () => {
     setLoading(true);
     setError(null);
     listSubmissions()
-      .then(setItems)
+      .then((messages) => {
+        setItems(messages);
+        const opened = messages.find((m) => m.id === linkedId.current);
+        linkedId.current = null;
+        if (opened?.id && !opened.read) markRead(opened.id);
+      })
       .catch((e) =>
         setError(e instanceof Error ? e.message : "Failed to load messages."),
       )
@@ -64,18 +78,9 @@ export function AdminMessages() {
     [items, selectedId],
   );
 
-  const openMessage = async (m: Submission) => {
+  const openMessage = (m: Submission) => {
     setSelectedId(m.id ?? null);
-    if (!m.read && m.id) {
-      setItems((prev) =>
-        prev.map((x) => (x.id === m.id ? { ...x, read: true } : x)),
-      );
-      try {
-        await setSubmissionRead(m.id, true);
-      } catch {
-        /* keep optimistic state */
-      }
-    }
+    if (!m.read && m.id) markRead(m.id);
   };
 
   const toggleRead = async (m: Submission) => {
@@ -94,211 +99,212 @@ export function AdminMessages() {
   const handleDelete = async (m: Submission) => {
     if (!m.id) return;
     if (!window.confirm(`Delete this message from ${m.name}?`)) return;
-    await deleteSubmission(m.id);
+    try {
+      await deleteSubmission(m.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to delete.");
+      return;
+    }
     if (selectedId === m.id) setSelectedId(null);
     setItems((prev) => prev.filter((x) => x.id !== m.id));
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-navy">Messages</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Inquiries submitted through the website forms.
-            {unreadCount > 0 && (
-              <span className="ml-2 rounded-full bg-royal px-2 py-0.5 text-xs font-semibold text-white">
-                {unreadCount} unread
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border border-gray-200 p-0.5">
-            {(["all", "unread"] as const).map((f) => (
-              <button
-                key={f}
-                onClick={() => setFilter(f)}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-semibold capitalize transition",
-                  filter === f
-                    ? "bg-royal text-white"
-                    : "text-slate-500 hover:text-navy",
-                )}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
-          <AdminButton variant="ghost" onClick={load}>
-            <RefreshCw size={16} /> Refresh
-          </AdminButton>
-        </div>
-      </div>
-
-      {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-5">
-        {/* List */}
-        <Card className="p-0 lg:col-span-2">
-          {loading ? (
-            <PageLoader variant="inline" />
-          ) : visible.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500">
-              {filter === "unread"
-                ? "No unread messages."
-                : "No messages yet."}
-            </p>
-          ) : (
-            <div className="max-h-[70vh] divide-y divide-gray-100 overflow-y-auto">
-              {visible.map((m) => (
+    <>
+      <PageHeader
+        title="Messages"
+        description="Sent through the website forms."
+        error={error}
+        actions={
+          <>
+            <div className="flex rounded-md border border-navy/30 p-0.5">
+              {(["all", "unread"] as const).map((f) => (
                 <button
-                  key={m.id}
-                  onClick={() => openMessage(m)}
+                  key={f}
+                  type="button"
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
                   className={cn(
-                    "flex w-full items-start gap-3 p-4 text-left transition hover:bg-gray-50",
-                    selectedId === m.id && "bg-royal/5",
+                    "rounded-[0.25rem] px-3 py-1.5 text-sm font-medium transition-colors",
+                    filter === f
+                      ? "bg-navy text-white"
+                      : "text-slate-600 hover:text-navy",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                      m.read ? "bg-transparent" : "bg-royal",
-                    )}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          "truncate text-sm",
-                          m.read
-                            ? "font-medium text-slate-600"
-                            : "font-bold text-navy",
-                        )}
-                      >
-                        {m.name || "Anonymous"}
-                      </span>
-                      <span className="shrink-0 text-xs text-slate-400">
-                        {formatDate(m.createdAt)}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 block truncate text-xs font-semibold text-royal">
-                      {m.type}
-                    </span>
-                    <span className="mt-0.5 block truncate text-sm text-slate-500">
-                      {m.message}
-                    </span>
-                  </span>
+                  {f === "all" ? "All" : `Unread (${unreadCount})`}
                 </button>
               ))}
             </div>
-          )}
-        </Card>
+            <IconButton icon={RefreshCw} label="Refresh" onClick={load} />
+          </>
+        }
+      />
 
-        {/* Detail */}
-        <div className="lg:col-span-3">
-          {selected ? (
-            <Card className="space-y-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <span className="inline-block rounded-full bg-royal/10 px-3 py-1 text-xs font-semibold text-royal">
-                    {selected.type}
-                  </span>
-                  <h2 className="mt-3 font-heading text-xl font-bold text-navy">
-                    {selected.name || "Anonymous"}
-                  </h2>
-                  <p className="text-sm text-slate-400">
-                    {formatDate(selected.createdAt)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => toggleRead(selected)}
-                    title={selected.read ? "Mark as unread" : "Mark as read"}
-                    className="rounded-lg p-2 text-slate-500 hover:bg-royal/10 hover:text-royal"
-                  >
-                    {selected.read ? (
-                      <MailOpen size={18} />
-                    ) : (
-                      <Mail size={18} />
-                    )}
-                  </button>
-                  <button
-                    onClick={() => handleDelete(selected)}
-                    title="Delete"
-                    className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid gap-3 rounded-xl bg-light p-4 text-sm sm:grid-cols-2">
-                <a
-                  href={`mailto:${selected.email}`}
-                  className="flex items-center gap-2 text-slate-700 hover:text-royal"
-                >
-                  <Mail size={16} className="text-royal" />
-                  {selected.email}
-                </a>
-                {selected.phone && (
-                  <a
-                    href={`tel:${selected.phone}`}
-                    className="flex items-center gap-2 text-slate-700 hover:text-royal"
-                  >
-                    <Phone size={16} className="text-royal" />
-                    {selected.phone}
-                  </a>
-                )}
-                {selected.organization && (
-                  <span className="flex items-center gap-2 text-slate-700">
-                    <Building2 size={16} className="text-royal" />
-                    {selected.organization}
-                  </span>
-                )}
-              </div>
-
-              {selected.subject && (
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    Subject
-                  </p>
-                  <p className="mt-1 text-slate-700">{selected.subject}</p>
-                </div>
+      <div className="mt-6">
+        {loading ? (
+          <PageLoader variant="inline" />
+        ) : items.length === 0 ? (
+          !error && (
+            <EmptyState title="No messages yet">
+              Inquiries and event registrations will arrive here.
+            </EmptyState>
+          )
+        ) : (
+          <div className="grid grid-cols-1 border-t border-navy/20 lg:grid-cols-5">
+            {/* On small screens an open message replaces the list. */}
+            <div
+              className={cn(
+                "lg:col-span-2 lg:block lg:max-h-[calc(100dvh-13rem)] lg:overflow-y-auto lg:border-r lg:border-navy/15",
+                selected && "hidden",
               )}
-
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Message
+            >
+              {visible.length === 0 ? (
+                <p className="py-6 text-sm text-slate-600">
+                  No unread messages.
                 </p>
-                <p className="mt-1 whitespace-pre-wrap leading-relaxed text-slate-700">
-                  {selected.message}
-                </p>
-              </div>
+              ) : (
+                <ul className="divide-y divide-navy/10">
+                  {visible.map((m) => (
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        onClick={() => openMessage(m)}
+                        aria-current={selectedId === m.id ? "true" : undefined}
+                        className={cn(
+                          "block w-full px-4 py-4 text-left transition-colors",
+                          selectedId === m.id
+                            ? "bg-royal/10"
+                            : "hover:bg-light",
+                        )}
+                      >
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span
+                            className={cn(
+                              "flex min-w-0 items-center gap-2 text-sm",
+                              m.read
+                                ? "text-slate-700"
+                                : "font-semibold text-navy",
+                            )}
+                          >
+                            {!m.read && (
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-royal">
+                                <span className="sr-only">Unread</span>
+                              </span>
+                            )}
+                            <span className="truncate">
+                              {m.name || "Anonymous"}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-xs text-slate-500">
+                            {formatDate(m.createdAt, false)}
+                          </span>
+                        </span>
+                        <span className="mt-1 block truncate text-sm text-navy">
+                          {m.type}
+                        </span>
+                        <span className="mt-0.5 block truncate text-sm text-slate-600">
+                          {m.message}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
-              <div>
-                <a
-                  href={`mailto:${selected.email}?subject=${encodeURIComponent(
-                    `Re: ${selected.type}`,
-                  )}`}
-                >
-                  <AdminButton>Reply by Email</AdminButton>
-                </a>
-              </div>
-            </Card>
-          ) : (
-            <Card>
-              <p className="text-sm text-slate-500">
-                Select a message to read it.
-              </p>
-            </Card>
-          )}
-        </div>
+            <div
+              className={cn(
+                "lg:col-span-3 lg:block lg:pl-10",
+                !selected && "hidden",
+              )}
+            >
+              {selected ? (
+                <article className="pt-6">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    className="mb-5 inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-royal lg:hidden"
+                  >
+                    <ArrowLeft size={15} /> All messages
+                  </button>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2 className="break-words font-heading text-2xl font-semibold text-navy sm:text-3xl">
+                        {selected.name || "Anonymous"}
+                      </h2>
+                      <p className="mt-1.5 text-sm text-slate-600">
+                        {selected.type}, {formatDate(selected.createdAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center">
+                      <IconButton
+                        icon={selected.read ? MailOpen : Mail}
+                        label={selected.read ? "Mark as unread" : "Mark as read"}
+                        onClick={() => toggleRead(selected)}
+                      />
+                      <IconButton
+                        icon={Trash2}
+                        label="Delete"
+                        danger
+                        onClick={() => handleDelete(selected)}
+                      />
+                    </div>
+                  </div>
+
+                  <dl className="mt-6 grid gap-x-8 gap-y-4 border-y border-navy/15 py-5 text-sm sm:grid-cols-2">
+                    {[
+                      {
+                        label: "Email",
+                        value: selected.email,
+                        href: `mailto:${selected.email}`,
+                      },
+                      {
+                        label: "Phone",
+                        value: selected.phone,
+                        href: `tel:${selected.phone}`,
+                      },
+                      { label: "Organization", value: selected.organization },
+                      { label: "Subject", value: selected.subject },
+                    ]
+                      .filter(({ value }) => value)
+                      .map(({ label, value, href }) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="text-slate-500">{label}</dt>
+                          <dd className="mt-0.5 break-words font-medium text-navy">
+                            {href ? (
+                              <a href={href} className="hover:text-royal">
+                                {value}
+                              </a>
+                            ) : (
+                              value
+                            )}
+                          </dd>
+                        </div>
+                      ))}
+                  </dl>
+
+                  <p className="mt-6 max-w-prose whitespace-pre-wrap break-words leading-relaxed text-slate-700">
+                    {selected.message}
+                  </p>
+
+                  <a
+                    href={`mailto:${selected.email}?subject=${encodeURIComponent(
+                      `Re: ${selected.type}`,
+                    )}`}
+                    className="mt-8 inline-flex items-center gap-2 rounded-md bg-royal px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-navy"
+                  >
+                    <Reply size={16} /> Reply by email
+                  </a>
+                </article>
+              ) : (
+                <p className="py-6 text-sm text-slate-600">
+                  Select a message to read it.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 }

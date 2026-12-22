@@ -1,5 +1,6 @@
 import { FeaturedEvent } from "../components/sections/events";
 import { PageHero, UpcomingEvents } from "../components/sections/shared";
+import { Container } from "../components/ui/Container";
 import { isPastEvent } from "../lib/eventDates";
 import { useContent } from "../lib/ContentContext";
 import { breadcrumbJsonLd, organizationJsonLd, useSeo } from "../lib/seo";
@@ -35,24 +36,28 @@ export function EventsPage() {
   return (
     <>
       <PageHero
-        eyebrow="Events"
-        title="Live Encounters. Global Impact."
-        description="Leadership summits, business forums, prayer conferences, and international tours — join us live."
+        title={content.pageHeaders.events.title}
+        description={content.pageHeaders.events.description}
       />
+      {upcomingEvents.length === 0 && (
+        <section className="bg-white py-16 lg:py-24">
+          <Container>
+            <p className="text-lead text-navy">
+              No upcoming events are scheduled right now. Please check back soon.
+            </p>
+          </Container>
+        </section>
+      )}
       <FeaturedEvent events={upcomingEvents} requireFeatured />
       <UpcomingEvents
         events={listedUpcomingEvents}
-        eyebrow="All Events"
-        heading="Complete Event Calendar"
-        subheading="Every scheduled gathering — from leadership summits to executive workshops and community initiatives."
+        {...content.headings.eventsUpcoming}
         background="light"
       />
       {pastEvents.length > 0 && (
         <UpcomingEvents
           events={pastEvents}
-          eyebrow="Past Events"
-          heading="Past Gatherings"
-          subheading="Previous conferences, forums, and ministry gatherings from the event archive."
+          {...content.headings.eventsPast}
           background="white"
           showRegistration={false}
         />

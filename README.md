@@ -4,7 +4,7 @@ Premium, modern, executive-style personal website for **Dr. David Owusu** —
 Christian leader, entrepreneur, mentor, and conference speaker.
 
 Built with **React 19**, **TypeScript**, **Vite**, **Tailwind CSS 4**,
-**React Router**, **Appwrite** (backend + auth + storage), and **lucide-react**.
+**React Router**, **Supabase** (database + auth + storage), and **lucide-react**.
 
 It includes a full **admin dashboard** at `/admin` for managing every part of
 the site — page content, the navbar buttons, events (with detail pages), and a
@@ -18,20 +18,15 @@ blog — with a built-in **rich-text editor** for event and article bodies.
 # 1. Install dependencies
 npm install
 
-# 2. Configure Appwrite (see "Backend (Appwrite)" below)
+# 2. Configure Supabase (see "Backend (Supabase)" below)
 cp .env.example .env
-# then edit .env with your Appwrite project id + API key
 
-# 3. Provision the backend (database, collections, storage, admin user)
-npm run setup:appwrite
-
-# 4. Start the dev server
+# 3. Start the dev server
 npm run dev
 ```
 
 Then visit http://localhost:5173 (public site) and http://localhost:5173/admin
-(dashboard). Without Appwrite configured, the public site still renders using
-the built-in default content in `src/data/siteContent.ts`.
+(dashboard).
 
 ### Scripts
 
@@ -41,7 +36,7 @@ the built-in default content in `src/data/siteContent.ts`.
 | `npm run build`          | Type-check and produce a production build           |
 | `npm run preview`        | Preview the production build                        |
 | `npm run lint`           | Lint the project                                    |
-| `npm run setup:appwrite` | Create the Appwrite database, collections & bucket  |
+| `npm test`               | Run the script tests                                |
 
 ---
 
@@ -150,9 +145,11 @@ davidowusu/
 │   │   └── useCountUp.ts       # Animated counter
 │   │
 │   ├── lib/
-│   │   ├── appwrite.ts         # Appwrite client + config + service handles
+│   │   ├── supabase.ts         # Supabase client + live updates
+│   │   ├── images.ts           # Upload resizing + responsive image URLs
+│   │   ├── sanitize.ts         # HTML allow-list for rich text
 │   │   ├── api.ts              # Data layer: site content, events, blog, media
-│   │   ├── AuthContext.tsx     # Admin auth (Appwrite Account)
+│   │   ├── AuthContext.tsx     # Admin auth (Supabase Auth)
 │   │   ├── ContentContext.tsx  # React context/provider for site content
 │   │   └── utils.ts            # cn(), slugify(), isExternalUrl()
 │   │
@@ -163,8 +160,12 @@ davidowusu/
 │       └── content.ts          # SiteContent, EventItem, BlogPost interfaces
 │
 ├── scripts/
-│   └── setup-appwrite.mjs      # Provisions DB, collections, bucket, admin
-├── .env.example                # Appwrite env var template
+│   └── generate-seo.mjs        # Sitemap, robots.txt, per-route HTML
+├── supabase/
+│   ├── migrations/             # Schema, access rules, storage bucket
+│   └── seed.sql                # Starting site copy
+├── vercel.json                 # Build, SPA rewrites, security headers
+├── .env.example                # Env var template
 ├── index.html                  # HTML shell + Google Fonts
 ├── tailwind config lives in `src/index.css` via `@theme`
 └── vite.config.ts
@@ -172,87 +173,117 @@ davidowusu/
 
 ---
 
-## Backend (Appwrite)
+## Backend (Supabase)
 
-The site uses **Appwrite** for its database, authentication, and file storage.
-By default the public site renders the content in `src/data/siteContent.ts`.
-Once Appwrite is configured, `ContentProvider` (in `src/lib/ContentContext.tsx`)
-fetches the stored content and events and merges them on top of the defaults.
+Project: **David-owusu-portfolio**. The schema lives in `supabase/migrations`
+and is already applied there. To rebuild it elsewhere, run the migrations in
+order, then `supabase/seed.sql`.
 
-### 1. Create an Appwrite project
-
-1. Sign in to [Appwrite Cloud](https://cloud.appwrite.io) (or your self-hosted
-   instance) and create a **project**. Copy its **Project ID**.
-2. In **Overview → Integrate → Web App**, add a platform with the hostname you
-   run the site on (e.g. `localhost`) so the browser SDK is allowed.
-3. In **Settings → API keys**, create an **API key** with **Databases** and
-   **Storage** scopes (used only by the setup script, never in the browser).
-
-### 2. Configure environment variables
-
-Copy `.env.example` to `.env` and fill in:
+### Environment variables
 
 ```env
-VITE_APPWRITE_ENDPOINT=https://cloud.appwrite.io/v1
-VITE_APPWRITE_PROJECT_ID=your_project_id
-
-# Server-only — used by the setup script:
-APPWRITE_API_KEY=your_api_key
-ADMIN_EMAIL=you@example.com     # optional: seeds an admin login
-ADMIN_PASSWORD=super-secret     # optional (min 8 chars)
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
-The collection / database / bucket IDs default to `main`, `site_content`,
-`events`, `blog`, and `media`. Override them with the optional
-`VITE_APPWRITE_*` variables in `.env.example` if you prefer different names.
+Both are public by design. Never put a secret (`sb_secret_...`) or
+`service_role` key in this project: `VITE_` values ship to every visitor.
 
-### 3. Provision the backend
+### Adding an admin
 
-```bash
-npm run setup:appwrite
-```
+1. In the Supabase dashboard, open **Authentication → Users → Add user** and
+   create the user with a strong password.
+2. In the **SQL Editor**, grant access:
 
-This idempotent script creates the database, the `site_content`, `events`, and
-`blog` collections (with attributes + indexes), the `media` storage bucket, a
-blank content document, and — if
-`ADMIN_EMAIL`/`ADMIN_PASSWORD` are set — an admin user. Re-running it safely
-skips anything that already exists.
+   ```sql
+   insert into private.admins (user_id)
+   select id from auth.users where email = 'you@example.com';
+   ```
 
-If you did not seed an admin user, create one manually in **Auth → Users** in
-the Appwrite console; that email/password is what you use to sign in.
+To revoke access, delete that row. It takes effect immediately.
+
+### Signing in
+
+Every admin needs a password **and** a code from an authenticator app. The app is
+linked at the first sign-in. **Forgot password?** on the sign-in page emails a
+one-time link; when the live address changes, add
+`https://<your-domain>/admin/reset-password` under **Authentication → URL
+Configuration → Redirect URLs** and set the **Site URL** there.
+
+Lost phone: remove the user's authentication factor under **Authentication →
+Users**, and the next sign-in offers the setup again.
+
+### Security model
+
+- **Visitors** read site content and *published* events and posts, and can
+  submit forms. They can never read submissions or drafts.
+- **Signed-in users** gain nothing extra unless listed in `private.admins`,
+  which the API cannot reach. Row level security checks this on every request.
+- **Admins** must also have used two-step sign-in, in a session that is under 12
+  hours old and not signed out (`private.admin_status()`). The browser signs out
+  after 30 minutes without activity.
+- **Forms** are validated in the database and limited to 5 messages per
+  10 minutes per visitor (300 per hour overall).
+- **Uploads** are admin-only and images only (no SVG). Re-encoding them as WebP
+  also removes metadata such as GPS location.
+- **Rich text** is sanitized on save and on display. Production builds carry a
+  Content Security Policy that blocks injected scripts.
+
+Keep **Allow new users to sign up** turned off under **Authentication → Sign In
+/ Providers**; the site has no public accounts.
+
+### Deploying
+
+`vercel.json` holds the build command, SPA rewrites, and security headers. Set
+the two `VITE_SUPABASE_*` variables in the host's settings. The deploy build
+also regenerates the sitemap and per-route HTML from published content, so
+redeploy after publishing to refresh them.
 
 ---
 
 ## Admin Dashboard
 
-Sign in at **`/admin/login`**, then manage everything from **`/admin`**:
+Use the **Admin** link at the bottom of any page (or go to `/admin`). It asks
+for a sign-in unless you are already signed in. Once signed in, every public page shows a bar with **Admin
+dashboard** and **Edit this page**; visitors never see it.
 
 | Section          | Route              | Manages                                                       |
 | ---------------- | ------------------ | ------------------------------------------------------------- |
-| Dashboard        | `/admin`           | Overview + quick actions                                      |
-| Site Content     | `/admin/content`   | Brand, **navbar buttons**, hero, home sections, contact, footer, and an **Advanced JSON** tab for everything else (stats, influence areas, testimonials, organizations, gallery, awards, books, services, FAQs, nav…) |
+| Dashboard        | `/admin`           | Counts, latest messages, shortcuts                            |
+| Site content     | `/admin/content`   | Menu, buttons, home page, key numbers, every page title and section heading, institutions, testimonials, about, leadership, corporate, contact, FAQs, footer, legal pages, and an **Advanced (JSON)** view |
 | Events           | `/admin/events`    | Create / edit / delete events; each gets its own detail page at `/events/:slug` |
 | Blog             | `/admin/blog`      | Create / edit / delete articles shown at `/blog` and `/blog/:slug` |
+| Gallery          | `/admin/gallery`   | Photos on the Gallery page and home page |
+| Images           | `/admin/media`     | Every image, where it is used, uploading, and deleting unused ones |
+| Messages         | `/admin/messages`  | Form messages and event registrations |
 
 **Rich text:** event and article bodies use the editor in
 `src/components/admin/RichTextEditor.tsx` (headings, bold/italic/underline,
 lists, quotes, links) and render via `src/components/ui/RichText.tsx`.
 
-**Images:** any image field lets you paste a URL or upload a file, which is
-stored in the Appwrite `media` bucket (see `MediaInput`).
+**Images:** any image field lets you choose from the library, upload a file up to
+25 MB, or paste a URL.
+The browser scales it to at most 1920 px and sends each size, still lossless, to
+the `compress-image` Edge Function (`supabase/functions/compress-image`). The
+function checks that the caller is an admin, compresses to visually lossless
+WebP, and stores the files in the `media` bucket. The starting photos live in
+`public/media` and can be replaced from the admin like any other image.
 
-**Navbar buttons:** the two CTA buttons are configured under *Site Content →
-General & Buttons*. They accept internal paths (`/contact`) or external URLs
+To redeploy the function after a change:
+`npx supabase functions deploy compress-image`.
+
+**Navbar buttons:** the two CTA buttons are configured under *Site content →
+General and buttons*. They accept internal paths (`/contact`) or external URLs
 (`https://…`) and render correctly for both via `SmartButtonLink`.
 
 ### How data flows
 
 - **Public content** — `useContent()` reads the merged `SiteContent`
   (defaults + stored blob + published events) provided by `ContentProvider`.
-- **Events / blog** — fetched from their Appwrite collections in
+- **Events / blog** — fetched from their tables in
   `src/lib/api.ts`. Detail pages load a single item by slug.
-- **Auth** — `src/lib/AuthContext.tsx` wraps Appwrite Account; `RequireAuth`
-  guards all `/admin` routes.
+- **Auth** — `src/lib/AuthContext.tsx` wraps Supabase Auth; `RequireAuth`
+  guards all `/admin` routes, and the database enforces the same rule.
 
 ---
 
@@ -263,8 +294,15 @@ General & Buttons*. They accept internal paths (`/contact`) or external URLs
 - **Colors** – Royal Blue `#0B3C91`, Navy `#102542`, Gold `#C8A046`, Light
   `#F5F7FA`, Slate `#1F2937`. Wired into Tailwind via `@theme` in
   `src/index.css` — use e.g. `text-royal`, `bg-navy`, `text-gold`.
-- **Motion** – Reveal-on-scroll (`useReveal`), count-up stats (`useCountUp`),
-  hover lifts (`card-lift`), smooth scrolling, and a glassy sticky nav.
+- **Layout** – Editorial: large serif headlines, hairline rules instead of card
+  grids, squared images. `SplitSection` pins a heading beside its content;
+  `SectionHeading` sits above full-width sections.
+- **Motif** – `Globe` (`src/components/ui/Globe.tsx`), a line-drawn globe used in
+  the hero, page headers, and as the fallback when an event or article has no image.
+- **Gold on light backgrounds** is for icons, lines, and buttons only; as text it
+  is too faint to read. Use navy or royal there.
+- **Motion** – Fade-in on scroll (`useReveal`) and count-up stats (`useCountUp`),
+  with fades disabled for visitors who prefer reduced motion.
 
 ---
 
@@ -288,7 +326,7 @@ export function AboutPage() {
   const { about } = useContent();
   return (
     <>
-      <PageHero eyebrow="About David Owusu" title="..." imageUrl={about.heroImage} />
+      <PageHero title="..." imageUrl={about.heroImage} />
       <AboutBiography />
       <AboutTimeline />
       <AboutValues />

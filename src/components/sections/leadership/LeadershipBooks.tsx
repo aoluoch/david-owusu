@@ -1,4 +1,3 @@
-import { BookOpen } from "lucide-react";
 import { useContent } from "../../../lib/ContentContext";
 import { hasMediaUrl } from "../../../lib/utils";
 import { Container } from "../../ui/Container";
@@ -6,62 +5,56 @@ import { Reveal } from "../../ui/Reveal";
 import { SectionHeading } from "../../ui/SectionHeading";
 
 export function LeadershipBooks() {
-  const { leadership } = useContent();
+  const { leadership, headings } = useContent();
+  if (leadership.books.length === 0) return null;
 
   return (
-    <section id="books" className="py-24 bg-navy relative overflow-hidden">
-      <div
-        aria-hidden
-        className="absolute inset-0 opacity-10"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 80% 20%, rgba(200,160,70,0.3), transparent 40%)",
-        }}
-      />
+    <section id="books" className="bg-royal py-16 text-white sm:py-20 lg:py-28">
       <Container>
         <SectionHeading
-          eyebrow="Books"
-          heading="Featured Publications"
-          subheading="Read the frameworks, stories, and principles behind two decades of leadership impact."
+          {...headings.books}
           invert
         />
-        <div className="grid md:grid-cols-3 gap-8">
-          {leadership.books.map((book, i) => (
-            <Reveal key={book.title} delay={i * 120}>
-              <div className="group h-full p-6 rounded-2xl bg-white/5 backdrop-blur border border-white/10 flex flex-col">
-                <div className="mb-6 aspect-[3/4] overflow-hidden rounded-xl bg-white/5">
-                  {hasMediaUrl(book.coverUrl) && (
-                    <img
-                      src={book.coverUrl}
-                      alt={book.title}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      loading="lazy"
-                      decoding="async"
-                      width={480}
-                      height={720}
-                    />
-                  )}
-                </div>
-                <h3 className="font-heading text-xl font-bold text-white mb-2">
+        <Reveal className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          {leadership.books.map((book) => (
+            <article key={book.title}>
+              {hasMediaUrl(book.coverUrl) ? (
+                <img
+                  src={book.coverUrl}
+                  alt={`Cover of ${book.title}`}
+                  className="aspect-[3/4] w-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                  width={480}
+                  height={640}
+                />
+              ) : (
+                <div
+                  aria-hidden
+                  className="flex aspect-[3/4] items-end bg-navy p-8 font-heading text-3xl font-semibold leading-tight text-gold"
+                >
                   {book.title}
-                </h3>
-                <p className="text-blue-100 text-sm leading-relaxed mb-5 flex-1">
-                  {book.description}
-                </p>
-                {book.purchaseUrl && (
-                  <a
-                    href={book.purchaseUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-gold font-semibold text-sm hover:text-white transition"
-                  >
-                    <BookOpen size={16} /> Read More
-                  </a>
-                )}
-              </div>
-            </Reveal>
+                </div>
+              )}
+              <h3 className="mt-6 text-2xl font-semibold tracking-tight">
+                {book.title}
+              </h3>
+              <p className="mt-2 leading-relaxed text-blue-100">
+                {book.description}
+              </p>
+              {book.purchaseUrl && book.purchaseUrl !== "#" && (
+                <a
+                  href={book.purchaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-line mt-4 inline-block font-medium text-gold"
+                >
+                  Get the book
+                </a>
+              )}
+            </article>
           ))}
-        </div>
+        </Reveal>
       </Container>
     </section>
   );

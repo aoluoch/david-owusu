@@ -1,61 +1,64 @@
+import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useContent } from "../../../lib/ContentContext";
-import { hasMediaUrl } from "../../../lib/utils";
-import { ButtonLink } from "../../ui/Button";
+import { imageSrcSet } from "../../../lib/images";
+import { cn, hasMediaUrl } from "../../../lib/utils";
 import { Container } from "../../ui/Container";
 import { Reveal } from "../../ui/Reveal";
 
 export function AboutPreview() {
   const { aboutPreview } = useContent();
+  const hasImage = hasMediaUrl(aboutPreview.imageUrl);
 
   return (
-    <section id="about" className="py-24 bg-light">
+    <section id="about" className="bg-white py-16 sm:py-20 lg:py-28">
       <Container>
-        <div className="flex flex-col lg:flex-row items-center gap-16">
-          {hasMediaUrl(aboutPreview.imageUrl) && (
-            <Reveal className="lg:w-5/12">
-              <div className="relative">
-                <div
-                  aria-hidden
-                  className="absolute -inset-4 rounded-3xl bg-gold/10 blur-2xl"
-                />
-                <img
-                  className="relative rounded-2xl shadow-xl w-full object-cover"
-                  style={{ aspectRatio: "4/5" }}
-                  loading="lazy"
-                  decoding="async"
-                  width={640}
-                  height={800}
-                  src={aboutPreview.imageUrl}
-                  alt={aboutPreview.imageAlt}
-                />
-                <div className="absolute -bottom-6 -right-6 hidden md:block bg-navy text-white p-6 rounded-2xl shadow-2xl max-w-[220px]">
-                  <p className="text-3xl font-heading font-bold text-gold">25+</p>
-                  <p className="text-sm text-blue-100 mt-1">
-                    Years shaping leaders across five continents
-                  </p>
-                </div>
-              </div>
+        <div
+          className={cn(
+            "grid gap-10 lg:grid-cols-12 lg:gap-8",
+            hasImage && "lg:items-center",
+          )}
+        >
+          {hasImage && (
+            <Reveal className="lg:col-span-5">
+              <img
+                className="aspect-[4/5] w-full object-cover object-top"
+                loading="lazy"
+                decoding="async"
+                width={640}
+                height={800}
+                src={aboutPreview.imageUrl}
+                srcSet={imageSrcSet(aboutPreview.imageUrl)}
+                sizes="(min-width: 1024px) 40vw, 100vw"
+                alt={aboutPreview.imageAlt}
+              />
             </Reveal>
           )}
-
           <Reveal
-            className={
-              hasMediaUrl(aboutPreview.imageUrl) ? "lg:w-7/12" : "max-w-3xl"
-            }
-            delay={150}
+            className={cn(
+              hasImage
+                ? "space-y-7 lg:col-span-6 lg:col-start-7"
+                : "contents",
+            )}
           >
-            <p className="text-gold font-semibold text-sm uppercase tracking-widest mb-3">
-              {aboutPreview.eyebrow}
-            </p>
-            <h2 className="font-heading text-3xl md:text-4xl lg:text-5xl font-bold text-navy mb-6 leading-tight">
+            <h2 className="text-title text-navy lg:col-span-6">
               {aboutPreview.heading}
             </h2>
-            <p className="text-gray-600 leading-relaxed mb-8 text-lg">
-              {aboutPreview.body}
-            </p>
-            <ButtonLink to={aboutPreview.ctaTo} variant="primary" size="md">
-              {aboutPreview.ctaLabel}
-            </ButtonLink>
+            <div className="space-y-8 lg:col-span-5 lg:col-start-8">
+              <p className="text-lg leading-relaxed text-slate-600">
+                {aboutPreview.body}
+              </p>
+              <Link
+                to={aboutPreview.ctaTo}
+                className="group inline-flex items-center gap-2 font-medium text-royal"
+              >
+                <span className="link-line">{aboutPreview.ctaLabel}</span>
+                <ArrowRight
+                  size={18}
+                  className="transition-transform group-hover:translate-x-1"
+                />
+              </Link>
+            </div>
           </Reveal>
         </div>
       </Container>

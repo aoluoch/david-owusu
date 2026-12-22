@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import type { IconName, SiteContent } from "../types/content";
 import { emptySiteContent } from "../data/siteContent";
 import {
@@ -12,12 +13,23 @@ import { cn } from "../lib/utils";
 import { PageLoader } from "../components/ui/PageLoader";
 import {
   AdminButton,
-  Card,
   Field,
   Input,
+  PageHeader,
+  Section,
+  Select,
   Textarea,
   Toggle,
 } from "./components/ui";
+import {
+  FaqPanel,
+  HeadingsPanel,
+  IconSelect,
+  InfluencePanel,
+  LegalPanel,
+  MenuPanel,
+  StatsPanel,
+} from "./ContentPanels";
 import { MediaInput } from "./components/MediaInput";
 import { ItemListEditor, StringListEditor } from "./components/ListEditor";
 
@@ -31,32 +43,38 @@ type Tab =
   | "general"
   | "hero"
   | "home"
+  | "headings"
   | "institutions"
   | "testimonials"
   | "about"
   | "leadership"
   | "corporate"
   | "contact"
+  | "legal"
   | "advanced";
 
 const tabs: { id: Tab; label: string }[] = [
-  { id: "general", label: "General & Buttons" },
-  { id: "hero", label: "Hero" },
-  { id: "home", label: "Home Sections" },
-  { id: "institutions", label: "Institutions & Initiatives" },
+  { id: "general", label: "General and buttons" },
+  { id: "hero", label: "Home opening" },
+  { id: "home", label: "Home sections" },
+  { id: "headings", label: "Titles and headings" },
+  { id: "institutions", label: "Institutions" },
   { id: "testimonials", label: "Testimonials" },
-  { id: "about", label: "About Page" },
-  { id: "leadership", label: "Leadership Page" },
-  { id: "corporate", label: "Corporate Page" },
-  { id: "contact", label: "Contact & Footer" },
+  { id: "about", label: "About page" },
+  { id: "leadership", label: "Leadership page" },
+  { id: "corporate", label: "Corporate page" },
+  { id: "contact", label: "Contact and footer" },
+  { id: "legal", label: "Legal pages" },
   { id: "advanced", label: "Advanced (JSON)" },
 ];
 
 export function AdminContent() {
   const { refresh } = useContentMeta();
   const [content, setContent] = useState<SiteContentBlob>(baseBlob);
-  const [tab, setTab] = useState<Tab>("general");
+  const [params, setParams] = useSearchParams();
+  const tab = tabs.find((t) => t.id === params.get("tab"))?.id ?? "general";
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +86,11 @@ export function AdminContent() {
         if (stored) {
           setContent((prev) => deepMerge(prev, stored));
         }
+      })
+      .catch((e) => {
+        // Saving now would replace the stored content with an empty form.
+        setLoadFailed(true);
+        setError(e instanceof Error ? e.message : "Failed to load content.");
       })
       .finally(() => setLoading(false));
   }, []);
@@ -88,7 +111,7 @@ export function AdminContent() {
 
   const handleTabChange = (next: Tab) => {
     if (next === "advanced") setJsonText(jsonPreview);
-    setTab(next);
+    setParams({ tab: next }, { replace: true });
   };
 
   const handleSave = async () => {
@@ -109,8 +132,9 @@ export function AdminContent() {
   const applyJson = () => {
     setError(null);
     try {
-      const parsed = JSON.parse(jsonText) as SiteContentBlob;
-      setContent(parsed);
+      const parsed = JSON.parse(jsonText) as Partial<SiteContentBlob>;
+      // Anything left out keeps its default, so no form is missing its field.
+      setContent(deepMerge(baseBlob(), parsed));
       setMessage("JSON applied. Click Save to persist.");
     } catch {
       setError("Invalid JSON — please fix and try again.");
@@ -122,54 +146,63 @@ export function AdminContent() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-navy">
-            Site Content
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Edit the text, images, and buttons across the site.
-          </p>
-        </div>
-        <AdminButton onClick={handleSave} disabled={saving}>
-          {saving && <Loader2 size={16} className="animate-spin" />}
-          Save Changes
-        </AdminButton>
-      </div>
+    <>
+      <PageHeader
+        sticky
+        title="Site content"
+        description="The text, images and buttons across the site."
+        message={message}
+        error={error}
+        actions={
+          <AdminButton onClick={handleSave} disabled={saving || loadFailed}>
+            {saving && <Loader2 size={16} className="animate-spin" />}
+            Save changes
+          </AdminButton>
+        }
+      />
 
-      {message && (
-        <div className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
-          {message}
+      <div className="mt-8 grid gap-8 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-12">
+        <div className="lg:hidden">
+          <Field label="Section">
+            <Select
+              value={tab}
+              onChange={(e) => handleTabChange(e.target.value as Tab)}
+            >
+              {tabs.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
-      )}
-      {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+        <nav aria-label="Content sections" className="hidden lg:block">
+          <ul className="sticky top-36 space-y-1">
+            {tabs.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => handleTabChange(t.id)}
+                  aria-current={tab === t.id ? "true" : undefined}
+                  className={cn(
+                    "w-full rounded-md px-3 py-2 text-left text-sm transition-colors",
+                    tab === t.id
+                      ? "bg-navy font-medium text-white"
+                      : "text-slate-600 hover:bg-light hover:text-navy",
+                  )}
+                >
+                  {t.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
 
-      <div className="flex flex-wrap gap-2 border-b border-gray-200">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => handleTabChange(t.id)}
-            className={cn(
-              "-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition",
-              tab === t.id
-                ? "border-royal text-royal"
-                : "border-transparent text-slate-500 hover:text-navy",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
+        <div className="min-w-0">
       {tab === "general" && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card title="Brand">
-            <div className="space-y-4">
+        <div className="grid gap-12 xl:grid-cols-2">
+          <Section title="Brand">
+            <div className="space-y-5">
               <Field label="Brand name">
                 <Input
                   value={content.brand.name}
@@ -185,14 +218,14 @@ export function AdminContent() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="Navbar Buttons">
+          <Section title="Menu bar buttons">
             <div className="space-y-5">
-              <div className="space-y-3 rounded-lg bg-light p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <div className="space-y-4 rounded-md bg-light p-4 sm:p-5">
+                <h3 className="font-heading text-base font-semibold text-navy">
                   Primary button
-                </p>
+                </h3>
                 <Field label="Label">
                   <Input
                     value={content.ctaButtons.primary.label}
@@ -210,10 +243,10 @@ export function AdminContent() {
                   />
                 </Field>
               </div>
-              <div className="space-y-3 rounded-lg bg-light p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <div className="space-y-4 rounded-md bg-light p-4 sm:p-5">
+                <h3 className="font-heading text-base font-semibold text-navy">
                   Secondary button
-                </p>
+                </h3>
                 <Field label="Label">
                   <Input
                     value={content.ctaButtons.secondary.label}
@@ -234,13 +267,14 @@ export function AdminContent() {
                 </Field>
               </div>
             </div>
-          </Card>
+          </Section>
+          <MenuPanel content={content} patch={patch} />
         </div>
       )}
 
       {tab === "hero" && (
-        <Card title="Homepage Hero">
-          <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Homepage opening screen">
+          <div className="grid gap-5 xl:grid-cols-2">
             <Field label="Headline">
               <Textarea
                 value={content.hero.headline}
@@ -287,7 +321,7 @@ export function AdminContent() {
                 }
               />
             </Field>
-            <div className="lg:col-span-2">
+            <div className="xl:col-span-2">
               <Field label="Portrait image">
                 <MediaInput
                   value={content.hero.portraitUrl}
@@ -304,21 +338,13 @@ export function AdminContent() {
               />
             </Field>
           </div>
-        </Card>
+        </Section>
       )}
 
       {tab === "home" && (
-        <div className="space-y-6">
-          <Card title="About Preview">
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Field label="Eyebrow">
-                <Input
-                  value={content.aboutPreview.eyebrow}
-                  onChange={(e) =>
-                    patch((d) => (d.aboutPreview.eyebrow = e.target.value))
-                  }
-                />
-              </Field>
+        <div className="space-y-12">
+          <Section title="About preview">
+            <div className="grid gap-5 xl:grid-cols-2">
               <Field label="Heading">
                 <Input
                   value={content.aboutPreview.heading}
@@ -327,7 +353,7 @@ export function AdminContent() {
                   }
                 />
               </Field>
-              <div className="lg:col-span-2">
+              <div className="xl:col-span-2">
                 <Field label="Body">
                   <Textarea
                     value={content.aboutPreview.body}
@@ -353,7 +379,7 @@ export function AdminContent() {
                   }
                 />
               </Field>
-              <div className="lg:col-span-2">
+              <div className="xl:col-span-2">
                 <Field label="Image">
                   <MediaInput
                     value={content.aboutPreview.imageUrl}
@@ -363,12 +389,20 @@ export function AdminContent() {
                   />
                 </Field>
               </div>
+              <Field label="Image description">
+                <Input
+                  value={content.aboutPreview.imageAlt}
+                  onChange={(e) =>
+                    patch((d) => (d.aboutPreview.imageAlt = e.target.value))
+                  }
+                />
+              </Field>
             </div>
-          </Card>
+          </Section>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card title="Vision">
-              <div className="space-y-4">
+          <div className="grid gap-12 xl:grid-cols-2">
+            <Section title="Vision">
+              <div className="space-y-5">
                 <Field label="Title">
                   <Input
                     value={content.visionMission.vision.title}
@@ -390,9 +424,9 @@ export function AdminContent() {
                   />
                 </Field>
               </div>
-            </Card>
-            <Card title="Mission">
-              <div className="space-y-4">
+            </Section>
+            <Section title="Mission">
+              <div className="space-y-5">
                 <Field label="Title">
                   <Input
                     value={content.visionMission.mission.title}
@@ -414,13 +448,19 @@ export function AdminContent() {
                   />
                 </Field>
               </div>
-            </Card>
+            </Section>
           </div>
+          <StatsPanel content={content} patch={patch} />
+          <InfluencePanel content={content} patch={patch} />
         </div>
       )}
 
+      {tab === "headings" && <HeadingsPanel content={content} patch={patch} />}
+
+      {tab === "legal" && <LegalPanel content={content} patch={patch} />}
+
       {tab === "institutions" && (
-        <Card title="Institutions & Initiatives">
+        <Section title="Institutions">
           <ItemListEditor
             items={content.organizations}
             onChange={(v) => patch((d) => (d.organizations = v))}
@@ -477,11 +517,11 @@ export function AdminContent() {
               );
             }}
           />
-        </Card>
+        </Section>
       )}
 
       {tab === "testimonials" && (
-        <Card title="Testimonials">
+        <Section title="Testimonials">
           <ItemListEditor
             items={content.testimonials}
             onChange={(v) => patch((d) => (d.testimonials = v))}
@@ -523,64 +563,16 @@ export function AdminContent() {
                     onChange={(url) => update({ photoUrl: url })}
                   />
                 </Field>
-                <Field label="Rating" hint="Displayed as stars on the site.">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={5}
-                    value={item.rating ?? 5}
-                    onChange={(e) =>
-                      update({
-                        rating: Math.min(
-                          5,
-                          Math.max(1, Number(e.target.value) || 1),
-                        ),
-                      })
-                    }
-                  />
-                </Field>
               </>
             )}
           />
-        </Card>
+        </Section>
       )}
 
       {tab === "about" && (
-        <div className="space-y-6">
-          <Card title="Page Header">
-            <div className="grid gap-4">
-              <Field label="Eyebrow">
-                <Input
-                  value={content.pageHeaders.about.eyebrow}
-                  onChange={(e) =>
-                    patch((d) => (d.pageHeaders.about.eyebrow = e.target.value))
-                  }
-                />
-              </Field>
-              <Field label="Title">
-                <Input
-                  value={content.pageHeaders.about.title}
-                  onChange={(e) =>
-                    patch((d) => (d.pageHeaders.about.title = e.target.value))
-                  }
-                />
-              </Field>
-              <Field label="Description">
-                <Textarea
-                  value={content.pageHeaders.about.description}
-                  onChange={(e) =>
-                    patch(
-                      (d) =>
-                        (d.pageHeaders.about.description = e.target.value),
-                    )
-                  }
-                />
-              </Field>
-            </div>
-          </Card>
-
-          <Card title="About Hero & Quote">
-            <div className="space-y-4">
+        <div className="space-y-12">
+          <Section title="Image and quote">
+            <div className="space-y-5">
               <Field label="Hero image">
                 <MediaInput
                   value={content.about.heroImage}
@@ -594,12 +586,9 @@ export function AdminContent() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="Biography">
-            <p className="mb-4 text-sm text-slate-500">
-              Each entry is a paragraph shown on the About page.
-            </p>
+          <Section title="Biography" description="Each entry is a paragraph shown on the About page.">
             <StringListEditor
               items={content.about.biography}
               onChange={(v) => patch((d) => (d.about.biography = v))}
@@ -607,11 +596,11 @@ export function AdminContent() {
               placeholder="Biography paragraph…"
               addLabel="Add paragraph"
             />
-          </Card>
+          </Section>
 
           {/* Life journey / milestone timeline editor intentionally hidden. */}
 
-          <Card title="Values">
+          <Section title="Values">
             <ItemListEditor
               items={content.about.values}
               onChange={(v) => patch((d) => (d.about.values = v))}
@@ -631,14 +620,12 @@ export function AdminContent() {
                         onChange={(e) => update({ title: e.target.value })}
                       />
                     </Field>
-                    <Field label="Icon" hint="lucide icon name, e.g. shield">
-                      <Input
-                        value={item.icon}
-                        onChange={(e) =>
-                          update({ icon: e.target.value as IconName })
-                        }
-                      />
-                    </Field>
+                    <Field label="Icon">
+                        <IconSelect
+                          value={item.icon}
+                          onChange={(icon) => update({ icon })}
+                        />
+                      </Field>
                   </div>
                   <Field label="Description">
                     <Textarea
@@ -649,60 +636,22 @@ export function AdminContent() {
                 </>
               )}
             />
-          </Card>
+          </Section>
 
-          <Card title="Awards">
+          <Section title="Education and awards">
             <StringListEditor
               items={content.about.awards}
               onChange={(v) => patch((d) => (d.about.awards = v))}
-              placeholder="Award or recognition…"
-              addLabel="Add award"
+              placeholder="Degree or award…"
+              addLabel="Add entry"
             />
-          </Card>
+          </Section>
         </div>
       )}
 
       {tab === "leadership" && (
-        <div className="space-y-6">
-          <Card title="Page Header">
-            <div className="grid gap-4">
-              <Field label="Eyebrow">
-                <Input
-                  value={content.pageHeaders.leadership.eyebrow}
-                  onChange={(e) =>
-                    patch(
-                      (d) =>
-                        (d.pageHeaders.leadership.eyebrow = e.target.value),
-                    )
-                  }
-                />
-              </Field>
-              <Field label="Title">
-                <Input
-                  value={content.pageHeaders.leadership.title}
-                  onChange={(e) =>
-                    patch(
-                      (d) => (d.pageHeaders.leadership.title = e.target.value),
-                    )
-                  }
-                />
-              </Field>
-              <Field label="Description">
-                <Textarea
-                  value={content.pageHeaders.leadership.description}
-                  onChange={(e) =>
-                    patch(
-                      (d) =>
-                        (d.pageHeaders.leadership.description =
-                          e.target.value),
-                    )
-                  }
-                />
-              </Field>
-            </div>
-          </Card>
-
-          <Card title="Philosophy">
+        <div className="space-y-12">
+          <Section title="Philosophy">
             <Field label="Leadership philosophy">
               <Textarea
                 value={content.leadership.philosophy}
@@ -712,9 +661,9 @@ export function AdminContent() {
                 className="min-h-32"
               />
             </Field>
-          </Card>
+          </Section>
 
-          <Card title="Principles">
+          <Section title="Principles">
             <ItemListEditor
               items={content.leadership.principles}
               onChange={(v) => patch((d) => (d.leadership.principles = v))}
@@ -738,9 +687,9 @@ export function AdminContent() {
                 </>
               )}
             />
-          </Card>
+          </Section>
 
-          <Card title="Programs">
+          <Section title="Programs">
             <ItemListEditor
               items={content.leadership.programs}
               onChange={(v) => patch((d) => (d.leadership.programs = v))}
@@ -760,14 +709,12 @@ export function AdminContent() {
                         onChange={(e) => update({ title: e.target.value })}
                       />
                     </Field>
-                    <Field label="Icon" hint="lucide icon name">
-                      <Input
-                        value={item.icon}
-                        onChange={(e) =>
-                          update({ icon: e.target.value as IconName })
-                        }
-                      />
-                    </Field>
+                    <Field label="Icon">
+                        <IconSelect
+                          value={item.icon}
+                          onChange={(icon) => update({ icon })}
+                        />
+                      </Field>
                   </div>
                   <Field label="Description">
                     <Textarea
@@ -778,9 +725,9 @@ export function AdminContent() {
                 </>
               )}
             />
-          </Card>
+          </Section>
 
-          <Card title="Books">
+          <Section title="Books">
             <ItemListEditor
               items={content.leadership.books}
               onChange={(v) => patch((d) => (d.leadership.books = v))}
@@ -822,59 +769,22 @@ export function AdminContent() {
                 </>
               )}
             />
-          </Card>
+          </Section>
 
-          <Card title="Speaking Topics">
+          <Section title="Speaking topics">
             <StringListEditor
               items={content.leadership.speakingTopics}
               onChange={(v) => patch((d) => (d.leadership.speakingTopics = v))}
               placeholder="Speaking topic…"
               addLabel="Add topic"
             />
-          </Card>
+          </Section>
         </div>
       )}
 
       {tab === "corporate" && (
-        <div className="space-y-6">
-          <Card title="Page Header">
-            <div className="grid gap-4">
-              <Field label="Eyebrow">
-                <Input
-                  value={content.pageHeaders.corporate.eyebrow}
-                  onChange={(e) =>
-                    patch(
-                      (d) =>
-                        (d.pageHeaders.corporate.eyebrow = e.target.value),
-                    )
-                  }
-                />
-              </Field>
-              <Field label="Title">
-                <Input
-                  value={content.pageHeaders.corporate.title}
-                  onChange={(e) =>
-                    patch(
-                      (d) => (d.pageHeaders.corporate.title = e.target.value),
-                    )
-                  }
-                />
-              </Field>
-              <Field label="Description">
-                <Textarea
-                  value={content.pageHeaders.corporate.description}
-                  onChange={(e) =>
-                    patch(
-                      (d) =>
-                        (d.pageHeaders.corporate.description = e.target.value),
-                    )
-                  }
-                />
-              </Field>
-            </div>
-          </Card>
-
-          <Card title="Corporate Bio">
+        <div className="space-y-12">
+          <Section title="Corporate bio">
             <Field label="Introduction">
               <Textarea
                 value={content.corporate.bio}
@@ -884,9 +794,9 @@ export function AdminContent() {
                 className="min-h-32"
               />
             </Field>
-          </Card>
+          </Section>
 
-          <Card title="Services">
+          <Section title="Services">
             <ItemListEditor
               items={content.corporate.services}
               onChange={(v) => patch((d) => (d.corporate.services = v))}
@@ -906,14 +816,12 @@ export function AdminContent() {
                         onChange={(e) => update({ title: e.target.value })}
                       />
                     </Field>
-                    <Field label="Icon" hint="lucide icon name">
-                      <Input
-                        value={item.icon}
-                        onChange={(e) =>
-                          update({ icon: e.target.value as IconName })
-                        }
-                      />
-                    </Field>
+                    <Field label="Icon">
+                        <IconSelect
+                          value={item.icon}
+                          onChange={(icon) => update({ icon })}
+                        />
+                      </Field>
                   </div>
                   <Field label="Description">
                     <Textarea
@@ -924,28 +832,25 @@ export function AdminContent() {
                 </>
               )}
             />
-          </Card>
+          </Section>
 
-          <Card title="Industries">
-            <p className="mb-4 text-sm text-slate-500">
-              These appear as the Industries Served chips on the Corporate page.
-            </p>
+          <Section title="Industries" description="Listed on the Corporate page.">
             <StringListEditor
               items={content.corporate.industries}
               onChange={(v) => patch((d) => (d.corporate.industries = v))}
               placeholder="Industry…"
               addLabel="Add industry"
             />
-          </Card>
+          </Section>
 
           {/* Corporate case studies editor intentionally hidden. */}
         </div>
       )}
 
       {tab === "contact" && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card title="Contact Details">
-            <div className="space-y-4">
+        <div className="grid gap-12 xl:grid-cols-2">
+          <Section title="Contact details">
+            <div className="space-y-5">
               <Field label="Email">
                 <Input
                   value={content.contact.email}
@@ -971,10 +876,10 @@ export function AdminContent() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="Footer">
-            <div className="space-y-4">
+          <Section title="Footer">
+            <div className="space-y-5">
               <Field label="Brand">
                 <Input
                   value={content.footer.brand}
@@ -999,7 +904,7 @@ export function AdminContent() {
                   }
                 />
               </Field>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-1">
                 <Field label="Footer email">
                   <Input
                     value={content.footer.contact.email}
@@ -1026,9 +931,11 @@ export function AdminContent() {
                 </Field>
               </div>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="Footer Link Columns" className="lg:col-span-2">
+          <FaqPanel content={content} patch={patch} />
+
+          <Section title="Footer link columns" className="xl:col-span-2">
             <ItemListEditor
               items={content.footer.columns}
               onChange={(v) => patch((d) => (d.footer.columns = v))}
@@ -1074,9 +981,9 @@ export function AdminContent() {
                 </>
               )}
             />
-          </Card>
+          </Section>
 
-          <Card title="Social Media Links" className="lg:col-span-2">
+          <Section title="Social media links" className="xl:col-span-2">
             <ItemListEditor
               items={content.footer.socialLinks}
               onChange={(v) => patch((d) => (d.footer.socialLinks = v))}
@@ -1087,7 +994,7 @@ export function AdminContent() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field
                     label="Platform"
-                    hint="LinkedIn, X, Instagram, Facebook, or YouTube"
+                    hint="LinkedIn, X, Instagram, Facebook, TikTok, or YouTube"
                   >
                     <Input
                       value={item.label}
@@ -1103,18 +1010,12 @@ export function AdminContent() {
                 </div>
               )}
             />
-          </Card>
+          </Section>
         </div>
       )}
 
       {tab === "advanced" && (
-        <Card title="Full Content (JSON)">
-          <p className="mb-4 text-sm text-slate-500">
-            Advanced: edit any part of the site content — including stats,
-            areas of influence, testimonials, organizations, gallery, awards,
-            books, services, FAQs, and navigation. Edit the JSON below, click
-            Apply, then Save Changes.
-          </p>
+        <Section title="Full content (JSON)" description="The same content as the other sections, as one JSON document. Useful for backups. Edit it, click Apply, then Save changes.">
           <Textarea
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
@@ -1126,9 +1027,11 @@ export function AdminContent() {
               Apply JSON
             </AdminButton>
           </div>
-        </Card>
+        </Section>
       )}
-    </div>
+        </div>
+      </div>
+    </>
   );
 }
 

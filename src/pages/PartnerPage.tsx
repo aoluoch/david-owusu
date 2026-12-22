@@ -1,10 +1,11 @@
+import { useContent } from "../lib/ContentContext";
 import { Container } from "../components/ui/Container";
-import { Reveal } from "../components/ui/Reveal";
 import { InquiryForm } from "../components/forms/InquiryForm";
 import { PageHero } from "../components/sections/shared";
 import { breadcrumbJsonLd, useSeo } from "../lib/seo";
 
 export function PartnerPage() {
+  const { pageHeaders, headings } = useContent();
   useSeo({
     title: "Partner With David Owusu",
     description:
@@ -21,21 +22,19 @@ export function PartnerPage() {
   return (
     <>
       <PageHero
-        eyebrow="Partnership"
-        title="Partner With Us"
-        description="Join a global movement advancing leadership, ministry, and community transformation. Let's explore how we can work together."
+        title={pageHeaders.partner.title}
+        description={pageHeaders.partner.description}
       />
-      <section className="bg-white py-12 sm:py-16 lg:py-24">
+      <section className="bg-white py-16 sm:py-20 lg:py-28">
         <Container>
-          <Reveal className="mx-auto min-w-0 max-w-2xl">
+          <div className="min-w-0 max-w-3xl">
             <InquiryForm
               defaultType="Partnership"
-              eyebrow="Partnership Inquiry"
-              title="Let's build something together"
+              title={headings.partnerForm.heading}
               subjectLabel="Organization & area of partnership"
               messagePlaceholder="Tell us about your organization and the kind of partnership you have in mind…"
             />
-          </Reveal>
+          </div>
         </Container>
       </section>
     </>

@@ -1,29 +1,36 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
   ExternalLink,
   FileText,
-  Image,
+  GalleryHorizontalEnd,
+  Images,
   LayoutDashboard,
   LogOut,
   Mail,
   Menu,
-  Settings,
+  PanelsTopLeft,
   X,
 } from "lucide-react";
+import { Globe } from "../components/ui/Globe";
 import { useAuth } from "../lib/AuthContext";
 import { cn } from "../lib/utils";
 import { useSeo } from "../lib/seo";
 
 const navItems = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/admin/content", label: "Site Content", icon: Settings, end: false },
-  { to: "/admin/events", label: "Events", icon: CalendarDays, end: false },
-  { to: "/admin/blog", label: "Blog", icon: FileText, end: false },
-  { to: "/admin/gallery", label: "Gallery", icon: Image, end: false },
-  { to: "/admin/messages", label: "Messages", icon: Mail, end: false },
+  { to: "/admin/content", label: "Site content", icon: PanelsTopLeft },
+  { to: "/admin/events", label: "Events", icon: CalendarDays },
+  { to: "/admin/blog", label: "Blog", icon: FileText },
+  { to: "/admin/gallery", label: "Gallery", icon: GalleryHorizontalEnd },
+  { to: "/admin/media", label: "Images", icon: Images },
+  { to: "/admin/messages", label: "Messages", icon: Mail },
 ];
+
+const linkBase =
+  "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors";
+const linkIdle = "text-white/75 hover:bg-white/5 hover:text-white";
 
 export function AdminLayout() {
   const { user, logout } = useAuth();
@@ -37,26 +44,41 @@ export function AdminLayout() {
     noindex: true,
   });
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   const handleLogout = async () => {
     await logout();
     navigate("/admin/login", { replace: true });
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-light">
-      {/* Sidebar */}
+    <div className="flex h-dvh overflow-hidden bg-white">
       <aside
+        id="admin-menu"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-navy text-white transition-transform lg:static lg:translate-x-0",
-          open ? "translate-x-0" : "-translate-x-full",
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden bg-navy text-white transition-[transform,visibility] duration-200 lg:visible lg:static lg:translate-x-0",
+          open ? "visible translate-x-0" : "invisible -translate-x-full",
         )}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-5">
-          <Link to="/admin" className="font-heading text-xl font-bold">
-            Admin
+        <Globe className="pointer-events-none absolute -bottom-20 -right-28 h-80 w-80 text-white/20" />
+
+        <div className="relative flex items-start justify-between px-6 pb-6 pt-7">
+          <Link to="/admin" onClick={() => setOpen(false)}>
+            <span className="block font-heading text-xl font-semibold tracking-tight">
+              David Owusu
+            </span>
+            <span className="mt-0.5 block text-sm text-white/60">
+              Website admin
+            </span>
           </Link>
           <button
-            className="lg:hidden"
+            type="button"
+            className="-mr-2 rounded-md p-2 lg:hidden"
             onClick={() => setOpen(false)}
             aria-label="Close menu"
           >
@@ -64,7 +86,10 @@ export function AdminLayout() {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto p-4">
+        <nav
+          aria-label="Admin"
+          className="relative flex-1 space-y-1 overflow-y-auto px-3"
+        >
           {navItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -73,10 +98,8 @@ export function AdminLayout() {
               onClick={() => setOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition",
-                  isActive
-                    ? "bg-white/10 text-gold"
-                    : "text-blue-100 hover:bg-white/5 hover:text-white",
+                  linkBase,
+                  isActive ? "bg-white/10 font-medium text-gold" : linkIdle,
                 )
               }
             >
@@ -86,51 +109,59 @@ export function AdminLayout() {
           ))}
         </nav>
 
-        <div className="space-y-1 border-t border-white/10 p-4">
+        <div className="relative mx-3 space-y-1 border-t border-white/15 py-4">
           <a
             href="/"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium text-blue-100 transition hover:bg-white/5 hover:text-white"
+            className={cn(linkBase, linkIdle)}
           >
-            <ExternalLink size={18} /> View Site
+            <ExternalLink size={18} /> View site
           </a>
           <button
+            type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium text-blue-100 transition hover:bg-white/5 hover:text-white"
+            className={cn(linkBase, linkIdle)}
           >
-            <LogOut size={18} /> Log Out
+            <LogOut size={18} /> Log out
           </button>
+          <p
+            className="truncate px-3 pt-2 text-xs text-white/60"
+            title={user?.email}
+          >
+            {user?.name || user?.email}
+          </p>
         </div>
       </aside>
 
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          className="fixed inset-0 z-30 bg-navy/60 lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
 
-      {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4 lg:justify-end">
+        <div className="flex items-center justify-between bg-navy px-5 py-3 text-white sm:px-8 lg:hidden">
+          <Link to="/admin" className="font-heading text-lg font-semibold">
+            David Owusu
+          </Link>
           <button
-            className="lg:hidden"
+            type="button"
+            className="-mr-2 rounded-md p-2"
             onClick={() => setOpen(true)}
+            aria-expanded={open}
+            aria-controls="admin-menu"
             aria-label="Open menu"
           >
-            <Menu size={22} />
+            <Menu size={24} />
           </button>
-          <span className="text-sm text-slate-500">
-            Signed in as{" "}
-            <span className="font-semibold text-navy">
-              {user?.name || user?.email}
-            </span>
-          </span>
-        </header>
+        </div>
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-6 lg:p-8">
-          <Outlet />
+        <main className="flex-1 overflow-y-auto px-5 pb-16 sm:px-8 lg:px-12">
+          <div className="mx-auto max-w-6xl">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

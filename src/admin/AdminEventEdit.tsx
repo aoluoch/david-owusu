@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, Users } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import type { EventItem, Submission } from "../types/content";
 import {
   createEvent,
@@ -13,7 +13,15 @@ import { useContentMeta } from "../lib/ContentContext";
 import { formatEventDate, parseEventDateSelection } from "../lib/eventDates";
 import { PageLoader } from "../components/ui/PageLoader";
 import { RichTextEditor } from "../components/admin/RichTextEditor";
-import { AdminButton, Card, Field, Input, Textarea, Toggle } from "./components/ui";
+import {
+  AdminButton,
+  Field,
+  Input,
+  PageHeader,
+  Section,
+  Textarea,
+  Toggle,
+} from "./components/ui";
 import { MediaInput } from "./components/MediaInput";
 
 const empty: EventItem = {
@@ -42,6 +50,7 @@ export function AdminEventEdit() {
   const [form, setForm] = useState<EventItem>(empty);
   const [slugEdited, setSlugEdited] = useState(false);
   const [loading, setLoading] = useState(!isNew);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registrations, setRegistrations] = useState<Submission[]>([]);
@@ -51,8 +60,12 @@ export function AdminEventEdit() {
     if (isNew) return;
     Promise.all([getEvent(id!), listEventRegistrations(id!)])
       .then(([event, eventRegistrations]) => {
-        if (event) setForm(event);
+        setForm(event);
         setRegistrations(eventRegistrations);
+      })
+      .catch((e) => {
+        setLoadFailed(true);
+        setError(e instanceof Error ? e.message : "Failed to load event.");
       })
       .finally(() => setLoading(false));
   }, [id, isNew]);
@@ -96,34 +109,24 @@ export function AdminEventEdit() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/admin/events"
-            className="rounded-lg p-2 text-slate-500 hover:bg-gray-100"
-          >
-            <ArrowLeft size={18} />
-          </Link>
-          <h1 className="font-heading text-2xl font-bold text-navy">
-            {isNew ? "New Event" : "Edit Event"}
-          </h1>
-        </div>
-        <AdminButton type="submit" disabled={saving}>
-          {saving && <Loader2 size={16} className="animate-spin" />}
-          Save Event
-        </AdminButton>
-      </div>
+    <form onSubmit={handleSubmit}>
+      <PageHeader
+        sticky
+        title={isNew ? "New event" : "Edit event"}
+        backTo="/admin/events"
+        backLabel="Events"
+        error={error}
+        actions={
+          <AdminButton type="submit" disabled={saving || loadFailed}>
+            {saving && <Loader2 size={16} className="animate-spin" />}
+            Save event
+          </AdminButton>
+        }
+      />
 
-      {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Card title="Details">
+      <div className="mt-8 grid gap-10 lg:grid-cols-3 lg:gap-12">
+        <div className="space-y-10 lg:col-span-2">
+          <Section title="Details">
             <div className="space-y-4">
               <Field label="Title">
                 <Input
@@ -184,19 +187,19 @@ export function AdminEventEdit() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="Full Description">
+          <Section title="Full description">
             <RichTextEditor
               value={form.body ?? ""}
               onChange={(html) => set("body", html)}
               placeholder="Full event description shown on the detail page…"
             />
-          </Card>
+          </Section>
         </div>
 
-        <div className="space-y-6">
-          <Card title="Publishing">
+        <div className="space-y-10">
+          <Section title="Publishing">
             <div className="space-y-4">
               <Toggle
                 checked={form.published ?? true}
@@ -216,9 +219,9 @@ export function AdminEventEdit() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="Cover Image">
+          <Section title="Cover image">
             <div className="space-y-4">
               <MediaInput
                 value={form.imageUrl}
@@ -231,9 +234,9 @@ export function AdminEventEdit() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="Registration">
+          <Section title="Registration">
             <div className="space-y-4">
               <Toggle
                 checked={form.registrationEnabled ?? true}
@@ -247,47 +250,56 @@ export function AdminEventEdit() {
                 />
               </Field>
             </div>
-          </Card>
+          </Section>
         </div>
       </div>
 
-      {!isNew && (
-        <Card title="Event Registrations">
+      {!isNew && !loadFailed && (
+        <Section title="Registrations" className="mt-12">
           {registrations.length === 0 ? (
-            <div className="flex items-center gap-3 rounded-xl bg-light p-4 text-sm text-slate-500">
-              <Users size={18} />
-              No registrations yet for this event.
-            </div>
+            <p className="text-sm text-slate-600">
+              Nobody has registered for this event yet.
+            </p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-gray-100">
-              <div className="min-w-[720px]">
-                <div className="grid grid-cols-[1.2fr_1.4fr_1fr_1fr] gap-4 bg-light px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  <span>Name</span>
-                  <span>Email</span>
-                  <span>Phone</span>
-                  <span>Registered</span>
-                </div>
-                <div className="divide-y divide-gray-100">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm text-slate-700">
+                <thead className="border-b border-navy/20 text-slate-600">
+                  <tr>
+                    {["Name", "Email", "Phone", "Registered"].map((heading) => (
+                      <th key={heading} className="py-2.5 pr-6 font-medium">
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-navy/10">
                   {registrations.map((registration) => (
-                    <div
-                      key={registration.id}
-                      className="grid grid-cols-[1.2fr_1.4fr_1fr_1fr] gap-4 px-4 py-3 text-sm text-slate-600"
-                    >
-                      <span className="font-semibold text-navy">
+                    <tr key={registration.id}>
+                      <td className="py-3 pr-6 font-medium text-navy">
                         {registration.name}
-                      </span>
-                      <span>{registration.email}</span>
-                      <span>{registration.phone}</span>
-                      <span>
-                        {new Date(registration.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
+                      </td>
+                      <td className="py-3 pr-6">
+                        <a
+                          href={`mailto:${registration.email}`}
+                          className="hover:text-royal"
+                        >
+                          {registration.email}
+                        </a>
+                      </td>
+                      <td className="py-3 pr-6">{registration.phone}</td>
+                      <td className="py-3">
+                        {new Date(registration.createdAt).toLocaleDateString(
+                          undefined,
+                          { dateStyle: "medium" },
+                        )}
+                      </td>
+                    </tr>
                   ))}
-                </div>
-              </div>
+                </tbody>
+              </table>
             </div>
           )}
-        </Card>
+        </Section>
       )}
     </form>
   );

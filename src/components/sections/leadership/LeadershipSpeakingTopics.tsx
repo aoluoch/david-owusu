@@ -1,33 +1,35 @@
-import { Check } from "lucide-react";
 import { useContent } from "../../../lib/ContentContext";
-import { Container } from "../../ui/Container";
+import { SmartButtonLink } from "../../ui/Button";
 import { Reveal } from "../../ui/Reveal";
-import { SectionHeading } from "../../ui/SectionHeading";
+import { SplitSection } from "../../ui/SplitSection";
 
 export function LeadershipSpeakingTopics() {
-  const { leadership } = useContent();
+  const { leadership, headings, ctaButtons } = useContent();
+  if (leadership.speakingTopics.length === 0) return null;
 
   return (
-    <section id="speaking" className="py-24 bg-light">
-      <Container size="md">
-        <SectionHeading
-          eyebrow="Speaking Topics"
-          heading="Talks & Keynotes"
-          subheading="Signature topics available for conferences, executive retreats, and leadership summits."
-        />
-        <div className="grid md:grid-cols-2 gap-4">
-          {leadership.speakingTopics.map((topic, i) => (
-            <Reveal key={topic} delay={i * 60}>
-              <div className="flex items-center gap-4 p-5 rounded-2xl bg-white shadow-sm border border-gray-100 card-lift">
-                <div className="w-9 h-9 rounded-full bg-royal/10 text-royal flex items-center justify-center shrink-0">
-                  <Check size={18} />
-                </div>
-                <p className="text-navy font-medium">{topic}</p>
-              </div>
-            </Reveal>
+    <SplitSection
+      id="speaking"
+      {...headings.speakingTopics}
+      background="light"
+    >
+      <Reveal>
+        <ul>
+          {leadership.speakingTopics.map((topic) => (
+            <li
+              key={topic}
+              className="border-t border-navy/20 py-5 font-heading text-2xl font-medium tracking-tight text-navy md:text-3xl"
+            >
+              {topic}
+            </li>
           ))}
+        </ul>
+        <div className="border-t border-navy/20 pt-8">
+          <SmartButtonLink to={ctaButtons.primary.to}>
+            {ctaButtons.primary.label}
+          </SmartButtonLink>
         </div>
-      </Container>
-    </section>
+      </Reveal>
+    </SplitSection>
   );
 }

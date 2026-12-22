@@ -1,29 +1,22 @@
 import { useContent } from "../../../lib/ContentContext";
-import { Container } from "../../ui/Container";
 import { Reveal } from "../../ui/Reveal";
-import { SectionHeading } from "../../ui/SectionHeading";
+import { SplitSection } from "../../ui/SplitSection";
 
 export function AboutBiography() {
-  const { about } = useContent();
+  const { about, headings } = useContent();
+  const [lead, ...rest] = about.biography;
+  if (!lead) return null;
 
   return (
-    <section className="py-24 bg-white">
-      <Container size="md">
-        <SectionHeading
-          eyebrow="Biography"
-          heading="The Story So Far"
-          align="left"
-        />
-        <div className="prose max-w-none">
-          {about.biography.map((paragraph, i) => (
-            <Reveal key={i} delay={i * 100}>
-              <p className="text-gray-600 text-lg leading-relaxed mb-6">
-                {paragraph}
-              </p>
-            </Reveal>
-          ))}
-        </div>
-      </Container>
-    </section>
+    <SplitSection {...headings.biography}>
+      <Reveal className="space-y-6">
+        <p className="text-lead text-navy">{lead}</p>
+        {rest.map((paragraph, i) => (
+          <p key={i} className="text-lg leading-relaxed text-slate-600">
+            {paragraph}
+          </p>
+        ))}
+      </Reveal>
+    </SplitSection>
   );
 }
