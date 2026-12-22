@@ -6,7 +6,9 @@ import { useSeo } from "../lib/seo";
 import {
   RESET_PASSWORD_PATH,
   authLinkFailed,
+  forgetSetupToken,
   isSupabaseConfigured,
+  setupToken,
   supabase,
 } from "../lib/supabase";
 import {
@@ -21,6 +23,7 @@ const MIN_PASSWORD_LENGTH = 12;
 
 type Step =
   | { name: "loading" }
+  | { name: "setup"; token: string }
   | { name: "request" }
   | { name: "sent" }
   | { name: "code"; factorId: string }
@@ -28,6 +31,7 @@ type Step =
 
 /** The step to show: an emailed link opens a session marked as such. */
 async function firstStep(): Promise<Step> {
+  if (setupToken) return { name: "setup", token: setupToken };
   if (!isSupabaseConfigured) return { name: "request" };
   const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const viaEmail = data?.currentAuthenticationMethods.some((entry) =>
@@ -88,6 +92,21 @@ export function AdminResetPassword() {
     setStep({ name: "sent" });
   };
 
+  const openSetupLink = async (token: string) => {
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: token,
+      type: "recovery",
+    });
+    if (error?.code === "otp_expired") {
+      throw new Error(
+        "This link has expired or was already used. Ask the site owner for a new one.",
+      );
+    }
+    if (error) throw new Error("Could not open the link. Please try again.");
+    forgetSetupToken();
+    setStep({ name: "password" });
+  };
+
   const savePassword = async () => {
     if (password.length < MIN_PASSWORD_LENGTH) {
       throw new Error(`Use at least ${MIN_PASSWORD_LENGTH} characters.`);
@@ -114,6 +133,19 @@ export function AdminResetPassword() {
   switch (step.name) {
     case "loading":
       return <PageLoader variant="fullscreen" label="Loading" />;
+
+    case "setup":
+      return (
+        <AuthScreen
+          title="Set up your admin access"
+          description="Choose a password, then sign in and link an authenticator app on your phone. You need both every time you sign in."
+        >
+          <AuthForm
+            submitLabel="Continue"
+            onSubmit={() => openSetupLink(step.token)}
+          />
+        </AuthScreen>
+      );
 
     case "request":
       return (

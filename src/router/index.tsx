@@ -26,6 +26,7 @@ import { AdminBlog } from "../admin/AdminBlog";
 import { AdminBlogEdit } from "../admin/AdminBlogEdit";
 import { AdminGallery } from "../admin/AdminGallery";
 import { AdminMedia } from "../admin/AdminMedia";
+import { AdminAdmins } from "../admin/AdminAdmins";
 import { AdminMessages } from "../admin/AdminMessages";
 import { RequireAuth } from "../admin/RequireAuth";
 
@@ -75,6 +76,7 @@ export const router = createBrowserRouter([
       { path: "gallery", element: <AdminGallery /> },
       { path: "media", element: <AdminMedia /> },
       { path: "messages", element: <AdminMessages /> },
+      { path: "admins", element: <AdminAdmins /> },
     ],
   },
 ]);

@@ -22,6 +22,8 @@ interface AuthUser {
   id: string;
   email: string;
   name: string;
+  /** The one admin who can manage the others. */
+  isOwner: boolean;
 }
 
 /** `mfaSetup` and `mfaCode`: the password was right, the second step remains. */
@@ -107,12 +109,15 @@ async function loadState(): Promise<AuthState> {
   if (accessError) throw new Error("Could not verify admin access. Try again.");
 
   const { id, email = "", user_metadata: meta } = data.user;
-  const user = {
-    id,
-    email,
-    name: typeof meta?.name === "string" ? meta.name : email,
-  };
-  if (access === "ok") return { status: "ready", user };
+  if (access === "ok") {
+    // Only decides what to show; the database checks again on every action.
+    const { data: isOwner } = await supabase.rpc("is_owner");
+    const name = typeof meta?.name === "string" ? meta.name : email;
+    return {
+      status: "ready",
+      user: { id, email, name, isOwner: isOwner === true },
+    };
+  }
   if (access === "needs_mfa") {
     const linked = await getVerifiedFactorId();
     return { status: linked ? "mfaCode" : "mfaSetup", user: null };

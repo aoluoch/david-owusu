@@ -31,8 +31,29 @@ const linkResult = new URLSearchParams(window.location.hash.slice(1));
 
 /** When this browser last saw activity from a signed-in admin. */
 export const ACTIVE_KEY = "admin-last-active";
+
+/**
+ * One-time token from a setup link the owner passed on. It sits after the # so
+ * it never reaches a server, and is only used once the person presses a button,
+ * so link previews in chat apps cannot use it up.
+ */
+export let setupToken =
+  window.location.pathname === RESET_PASSWORD_PATH
+    ? linkResult.get("setup")
+    : null;
+export const forgetSetupToken = () => {
+  setupToken = null;
+};
+export const setupLink = (token: string) =>
+  `${window.location.origin}${RESET_PASSWORD_PATH}#setup=${encodeURIComponent(token)}`;
+if (setupToken) {
+  window.history.replaceState(null, "", RESET_PASSWORD_PATH);
+}
+
 // A new link starts afresh, whatever an earlier visit left behind.
-if (linkResult.get("type") === "recovery") localStorage.removeItem(ACTIVE_KEY);
+if (setupToken || linkResult.get("type") === "recovery") {
+  localStorage.removeItem(ACTIVE_KEY);
+}
 
 /** True when an emailed link was expired or already used. */
 export const authLinkFailed = linkResult.has("error_code");
@@ -52,6 +73,12 @@ export const supabase = createClient(
   url || "http://localhost:54321",
   publishableKey || "not-configured",
 );
+
+// Development only: swapping this file in place would leave two clients, and
+// parts of the page on the old sign-in state. Start the page afresh instead.
+if (import.meta.hot) {
+  import.meta.hot.accept(() => window.location.reload());
+}
 
 export const MEDIA_BUCKET = "media";
 

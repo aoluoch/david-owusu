@@ -189,18 +189,29 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 Both are public by design. Never put a secret (`sb_secret_...`) or
 `service_role` key in this project: `VITE_` values ship to every visitor.
 
-### Adding an admin
+### Admins and the owner
 
-1. In the Supabase dashboard, open **Authentication → Users → Add user** and
-   create the user with a strong password.
-2. In the **SQL Editor**, grant access:
+One admin is the **owner**. Only the owner sees **Admin → Admins**, where they
+add, reset and remove the others. Other admins can edit everything else, but
+cannot add or remove anyone or touch the owner; the database refuses it.
 
-   ```sql
-   insert into private.admins (user_id)
-   select id from auth.users where email = 'you@example.com';
-   ```
+- **Add:** enter an email and send the person the setup link that appears. It
+  works once and expires in an hour. The site does not email it.
+- **New setup link:** for an admin who forgot their password or lost their
+  phone. Their old password, app and sessions stop working at once.
+- **Remove:** they are signed out and lose access immediately. The account stays
+  in Supabase without any rights.
 
-To revoke access, delete that row. It takes effect immediately.
+The link comes from the `invite-admin` Edge Function
+(`supabase/functions/invite-admin`), the only place that uses the secret key.
+
+On a new project, create the first user under **Authentication → Users → Add
+user**, then make them the owner in the **SQL Editor**:
+
+```sql
+insert into private.admins (user_id, is_owner)
+select id, true from auth.users where email = 'you@example.com';
+```
 
 ### Signing in
 
@@ -210,8 +221,12 @@ one-time link; when the live address changes, add
 `https://<your-domain>/admin/reset-password` under **Authentication → URL
 Configuration → Redirect URLs** and set the **Site URL** there.
 
-Lost phone: remove the user's authentication factor under **Authentication →
-Users**, and the next sign-in offers the setup again.
+Supabase's built-in email only reaches members of your Supabase organization.
+Other admins need custom SMTP for **Forgot password?**, or a new setup link from
+the owner.
+
+If the owner loses their phone, remove their authentication factor under
+**Authentication → Users**, and the next sign-in offers the setup again.
 
 ### Security model
 
@@ -256,6 +271,7 @@ dashboard** and **Edit this page**; visitors never see it.
 | Gallery          | `/admin/gallery`   | Photos on the Gallery page and home page |
 | Images           | `/admin/media`     | Every image, where it is used, uploading, and deleting unused ones |
 | Messages         | `/admin/messages`  | Form messages and event registrations |
+| Admins           | `/admin/admins`    | Owner only: who can use the admin |
 
 **Rich text:** event and article bodies use the editor in
 `src/components/admin/RichTextEditor.tsx` (headings, bold/italic/underline,
@@ -269,8 +285,8 @@ function checks that the caller is an admin, compresses to visually lossless
 WebP, and stores the files in the `media` bucket. The starting photos live in
 `public/media` and can be replaced from the admin like any other image.
 
-To redeploy the function after a change:
-`npx supabase functions deploy compress-image`.
+To redeploy a function after a change:
+`npx supabase functions deploy compress-image` (or `invite-admin`).
 
 **Navbar buttons:** the two CTA buttons are configured under *Site content →
 General and buttons*. They accept internal paths (`/contact`) or external URLs

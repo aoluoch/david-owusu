@@ -3,3 +3,7 @@ project_id = "tlfnimcqlfvlrycsvusg"
 # compress-image checks the caller's admin rights itself (see its index.ts).
 [functions.compress-image]
 verify_jwt = false
+
+# invite-admin checks that the caller is the owner itself (see its index.ts).
+[functions.invite-admin]
+verify_jwt = false

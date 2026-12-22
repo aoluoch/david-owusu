@@ -11,6 +11,7 @@ import {
   Mail,
   Menu,
   PanelsTopLeft,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { Globe } from "../components/ui/Globe";
@@ -26,6 +27,7 @@ const navItems = [
   { to: "/admin/gallery", label: "Gallery", icon: GalleryHorizontalEnd },
   { to: "/admin/media", label: "Images", icon: Images },
   { to: "/admin/messages", label: "Messages", icon: Mail },
+  { to: "/admin/admins", label: "Admins", icon: ShieldCheck, ownerOnly: true },
 ];
 
 const linkBase =
@@ -36,6 +38,7 @@ export function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const items = navItems.filter((item) => !item.ownerOnly || user?.isOwner);
 
   useSeo({
     title: "Website Administration",
@@ -90,7 +93,7 @@ export function AdminLayout() {
           aria-label="Admin"
           className="relative flex-1 space-y-1 overflow-y-auto px-3"
         >
-          {navItems.map(({ to, label, icon: Icon, end }) => (
+          {items.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
