@@ -39,5 +39,16 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   return {
     plugins: [react(), tailwindcss(), contentSecurityPolicy(env.VITE_SUPABASE_URL)],
+    build: {
+      rolldownOptions: {
+        output: {
+          // The Supabase client is shared by the public site and admin. Keep it
+          // separate so unchanged library code can stay cached across deploys.
+          codeSplitting: {
+            groups: [{ name: 'supabase', test: /[\\/]node_modules[\\/]@supabase[\\/]/ }],
+          },
+        },
+      },
+    },
   }
 })
